@@ -7,6 +7,45 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ---
 
+## [2.0.0] - 2026-12-02
+### Segurança & Banco de Dados (Hardening de Produção)
+- **Nova migração versionada** `supabase/migrations/20261202000000_admin_security_and_governance_hardening.sql`:
+  - Corrigido bypass de RBAC em `public.is_staff()` (removido `OR auth.role() = 'authenticated'`).
+  - Criadas funções RBAC granulares com `SET search_path = public`: `is_admin()`, `is_dpo_or_admin()`, `is_editor_or_admin()`, `is_staff()`.
+  - Corrigida recursão de RLS em `public.profiles` e bloqueado auto-escalonamento de `role`.
+  - Endurecida `public.handle_new_user()` (search_path fixo e bloqueio de `role` via metadata).
+  - Revogado `EXECUTE` público em funções/triggers `SECURITY DEFINER` e restringido `cleanup_expired_form_attachments()` a DPO/Admin ou `service_role`.
+  - Corrigido bypass de verificação por substring (IDOR) em `public.consult_protocol_status()` (exige correspondência exata de e-mail ou telefone normalizado).
+  - Restringida leitura pública de `public.site_settings` exclusivamente às chaves públicas whitelisted, isolando incidentes de segurança na chave privada `lgpd_incidents` e removendo a exposição pública de `lgpd_public_protocols`.
+  - Restaurados bloqueio de path traversal (`..`), whitelist de pastas e RBAC granular no bucket privado `form-attachments`.
+  - Aplicado princípio do menor privilégio nas políticas RLS de `data_subject_requests`, `whistleblower_reports`, `quiz_submissions`, `consent_records`, `contact_messages`, `legal_documents`, `legal_document_versions` e imutabilidade em `audit_log`.
+- **Dependências:** Corrigidas 2 vulnerabilidades HIGH em `react-router` / `react-router-dom` via `npm audit fix` (0 vulnerabilidades remanescentes).
+- **Frontend & API:**
+  - Criado sanitizador HTML baseado em allowlist (`src/lib/htmlSanitizer.ts`) aplicado a Documentos Legais, Páginas, Áreas de Atuação e Central de Proteção de Dados.
+  - Removido fallback inseguro de `lgpd_public_protocols` em `src/lib/formSecurity.ts`.
+  - Adicionada proteção contra força bruta (lockout progressivo), validação obrigatória de perfil em `profiles`, encerramento automático de sessão por inatividade (60 min) e controle de rotas por perfil (RBAC) no painel administrativo.
+  - Aplicada verificação de integridade binária (`validateFile`) nos uploads de capas e PDFs em `PostsTab`.
+  - Endurecido endpoint `api/keepalive.ts` com comparação em tempo constante (`timingSafeEqual`), headers `no-store` e supressão de mensagens internas de erro.
+
+### Governança & Privacidade (LGPD)
+- Implementada nova subaba operacional **Acessos & Responsabilidades (RBAC)** em Governança LGPD com listagem real de usuários (`public.profiles`), gestão de perfis por Administradores (com proteção contra rebaixamento do último admin e auditoria) e Matriz de Responsabilidades LGPD.
+- Corrigida persistência de `identity_verified` em `LgpdRequestsTab` e de `public_response`/`internal_notes` em `WhistleblowerTab`.
+- Expandida anonimização de titulares (Art. 18, IV/VI) para incluir `quiz_submissions` e substituído `window.confirm` por `ConfirmModal`.
+- Adicionada revogação operacional de consentimentos (Art. 18, IX) com filtro de status em `CookiesAndConsentTab`.
+- Adicionado modal de pré-visualização de versões históricas em `LegalDocumentsTab` e seleção da Tríade CID em Incidentes (Art. 48 / Res. ANPD nº 15/2024).
+- Corrigido falso positivo no índice de prontidão LGPD quando o DPO Substituto contém placeholder `[PREENCHER]`.
+
+### Autenticação de Dois Fatores (2FA)
+- Removida temporariamente a interface e configurações de 2FA do login, barra lateral, visão geral, configurações de conta e aba de auditoria/segurança, preservando a estrutura de banco (`profiles.mfa_enabled`) e flags para reativação futura segura.
+
+### Interface, Responsividade & Arquitetura
+- Removido componente morto duplicado `SiteContentTab.tsx`.
+- Aprimorada responsividade mobile/tablet (`320px` a `960px`) em `admin-dashboard.css`, eliminando rolagem horizontal, ajustando tooltips `FieldHelp`, modais, tabelas e filtros.
+- Adicionados tooltips explicativos (`FieldHelp`) em formulários de Configurações, Posts, Páginas e Denúncias.
+- Centralizada versão do sistema em `src/config/version.ts` (`v2.0.0`) e exibida no rodapé público, tela de login e painel administrativo.
+
+---
+
 ## [0.3.0] - 2026-10-22
 ### Concluído
 - **Fase 1 (Inventário e Snapshot):**

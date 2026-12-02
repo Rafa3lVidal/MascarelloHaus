@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ExternalLink, Shield, AlertTriangle } from 'lucide-react';
 import { LEGAL_CONFIG } from '../config/legal';
+import { APP_VERSION } from '../config/version';
 
 export const Footer: React.FC = () => {
   return (
@@ -129,6 +130,8 @@ export const Footer: React.FC = () => {
             <a href="https://www.apexcode.dev.br/" target="_blank" rel="noopener noreferrer" className="apex-link">
               <strong>ApexCode</strong>
             </a>
+            <span className="credits-sep" aria-hidden="true">·</span>
+            <span className="footer-version-tag">v{APP_VERSION}</span>
           </div>
         </div>
       </div>
