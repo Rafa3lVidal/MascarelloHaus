@@ -1,17 +1,29 @@
 import { createClient } from '@supabase/supabase-js';
+import { timingSafeEqual } from 'node:crypto';
+
+function safeCompare(a: string, b: string): boolean {
+  const bufA = Buffer.from(a, 'utf8');
+  const bufB = Buffer.from(b, 'utf8');
+  if (bufA.length !== bufB.length) return false;
+  return timingSafeEqual(bufA, bufB);
+}
+
+const JSON_HEADERS = {
+  'Content-Type': 'application/json',
+  'Cache-Control': 'no-store, no-cache, must-revalidate',
+  'X-Content-Type-Options': 'nosniff',
+};
 
 export async function GET(request: Request): Promise<Response> {
   const cronSecret = process.env.CRON_SECRET;
 
   if (cronSecret) {
-    const authHeader = request.headers.get('authorization');
-    if (authHeader !== `Bearer ${cronSecret}`) {
+    const authHeader = request.headers.get('authorization') || '';
+    const expected = `Bearer ${cronSecret}`;
+    if (!safeCompare(authHeader, expected)) {
       return new Response(
         JSON.stringify({ ok: false, error: 'Unauthorized' }),
-        {
-          status: 401,
-          headers: { 'Content-Type': 'application/json' },
-        }
+        { status: 401, headers: JSON_HEADERS }
       );
     }
   }
@@ -21,14 +33,8 @@ export async function GET(request: Request): Promise<Response> {
 
   if (!supabaseUrl || !supabaseAnonKey) {
     return new Response(
-      JSON.stringify({
-        ok: false,
-        error: 'Missing VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY environment variables',
-      }),
-      {
-        status: 500,
-        headers: { 'Content-Type': 'application/json' },
-      }
+      JSON.stringify({ ok: false, error: 'Service configuration incomplete' }),
+      { status: 500, headers: JSON_HEADERS }
     );
   }
 
@@ -45,29 +51,19 @@ export async function GET(request: Request): Promise<Response> {
 
     if (error) {
       return new Response(
-        JSON.stringify({ ok: false, error: error.message }),
-        {
-          status: 500,
-          headers: { 'Content-Type': 'application/json' },
-        }
+        JSON.stringify({ ok: false, error: 'Health check failed' }),
+        { status: 500, headers: JSON_HEADERS }
       );
     }
 
     return new Response(
       JSON.stringify({ ok: true, at: new Date().toISOString() }),
-      {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      }
+      { status: 200, headers: JSON_HEADERS }
     );
-  } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unexpected error';
+  } catch {
     return new Response(
-      JSON.stringify({ ok: false, error: message }),
-      {
-        status: 500,
-        headers: { 'Content-Type': 'application/json' },
-      }
+      JSON.stringify({ ok: false, error: 'Unexpected error' }),
+      { status: 500, headers: JSON_HEADERS }
     );
   }
 }

@@ -35,6 +35,7 @@ import SEO from '../components/SEO';
 import FileUploader from '../components/FileUploader';
 import SecurityShield, { createInitialSecurityState } from '../components/SecurityShield';
 import { supabase } from '../lib/supabase';
+import { sanitizeRichHtml } from '../lib/htmlSanitizer';
 import {
   DEFAULT_LEGAL_DOCUMENTS_CONFIG,
   DEFAULT_LGPD_GOVERNANCE_CONFIG,
@@ -1551,7 +1552,7 @@ export const CentralProtecaoDados: React.FC = () => {
               {legalDocsConfig.privacyPolicy.customHtml.trim() ? (
                 <div
                   className="legal-doc-prose"
-                  dangerouslySetInnerHTML={{ __html: legalDocsConfig.privacyPolicy.customHtml }}
+                  dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(legalDocsConfig.privacyPolicy.customHtml) }}
                 />
               ) : (
                 <div className="legal-doc-prose">
@@ -1715,7 +1716,7 @@ export const CentralProtecaoDados: React.FC = () => {
               {legalDocsConfig.termsOfUse.customHtml.trim() ? (
                 <div
                   className="legal-doc-prose"
-                  dangerouslySetInnerHTML={{ __html: legalDocsConfig.termsOfUse.customHtml }}
+                  dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(legalDocsConfig.termsOfUse.customHtml) }}
                 />
               ) : (
                 <div className="legal-doc-prose">

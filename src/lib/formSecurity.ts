@@ -814,10 +814,12 @@ export function saveLocalProtocolReceipt(entry: {
 }
 
 /**
- * Publishes an anonymized status entry into `site_settings` (`lgpd_public_protocols`)
- * when an Admin/DPO updates a request or whistleblower report, ensuring zero-PII public lookup.
+ * Mantido por compatibilidade com chamadores existentes.
+ * Por segurança (Art. 46 LGPD), os protocolos NÃO são mais espelhados em `site_settings`
+ * de leitura pública; a consulta pública utiliza exclusivamente a função RPC
+ * `public.consult_protocol_status` (SECURITY DEFINER) com validação exata no servidor.
  */
-export async function syncPublicProtocolIndex(entry: {
+export async function syncPublicProtocolIndex(_entry: {
   protocol: string;
   channel: 'lgpd' | 'denuncia';
   contactInfo?: string;
@@ -831,46 +833,7 @@ export async function syncPublicProtocolIndex(entry: {
   updated_at: string;
   resolved_at?: string | null;
 }): Promise<void> {
-  try {
-    const verifyHash =
-      entry.channel === 'lgpd' && entry.contactInfo
-        ? await computeProtocolVerifyHash(entry.protocol, entry.contactInfo)
-        : undefined;
-
-    const { data } = await supabase
-      .from('site_settings')
-      .select('value_json')
-      .eq('key', 'lgpd_public_protocols')
-      .maybeSingle();
-
-    const currentList: any[] = Array.isArray(data?.value_json) ? data.value_json : [];
-    const filtered = currentList.filter(
-      (item: any) => String(item.protocol || '').toUpperCase() !== entry.protocol.toUpperCase()
-    );
-
-    filtered.unshift({
-      protocol: entry.protocol.toUpperCase(),
-      channel: entry.channel,
-      verifyHash,
-      request_type: entry.request_type,
-      status: entry.status,
-      legal_deadline: entry.legal_deadline,
-      resolution_details: entry.resolution_details || null,
-      identity_verified: Boolean(entry.identity_verified),
-      is_anonymous: Boolean(entry.is_anonymous),
-      created_at: entry.created_at,
-      updated_at: entry.updated_at,
-      resolved_at: entry.resolved_at || null,
-    });
-
-    await supabase.from('site_settings').upsert({
-      key: 'lgpd_public_protocols',
-      value_json: filtered.slice(0, 500),
-      updated_at: new Date().toISOString(),
-    });
-  } catch {
-    // Best-effort sync
-  }
+  // Consulta pública servida exclusivamente via RPC segura no PostgreSQL.
 }
 
 /**
@@ -884,19 +847,19 @@ export async function consultProtocolStatus(
   const cleanProto = protocol.trim().toUpperCase();
   const cleanContact = contactVerification.trim();
 
-  if (cleanProto.length < 6) {
+  if (cleanProto.length < 6 || cleanProto.length > 40) {
     return { found: false, error: 'Informe um código de protocolo válido (ex: MH-LGPD-... ou MH-DEN-...).' };
   }
 
-  if (cleanProto.startsWith('MH-LGPD-') && cleanContact.length < 3) {
+  if (cleanProto.startsWith('MH-LGPD-') && cleanContact.length < 5) {
     return {
       found: false,
       requires_contact: true,
-      error: 'Por segurança e proteção dos seus dados (Art. 46 LGPD), informe também o e-mail ou telefone utilizado na solicitação.',
+      error: 'Por segurança e proteção dos seus dados (Art. 46 LGPD), informe o e-mail completo ou telefone utilizado na solicitação.',
     };
   }
 
-  // 1. Try Server-Side RPC (Security Definer)
+  // 1. Server-Side RPC (Security Definer com validação exata)
   try {
     const { data, error } = await supabase.rpc('consult_protocol_status', {
       p_protocol: cleanProto,
@@ -906,44 +869,27 @@ export async function consultProtocolStatus(
       return data as ProtocolStatusResult;
     }
   } catch {
-    // Fallback to anonymized index below
+    // Fallback apenas para recibo local do próprio dispositivo (offline)
   }
 
-  // 2. Fallback: Anonymized Index in `site_settings` + Local Receipt
+  // 2. Fallback restrito ao recibo local salvo no próprio navegador do titular
   let candidate: any = null;
   try {
-    const { data } = await supabase
-      .from('site_settings')
-      .select('value_json')
-      .eq('key', 'lgpd_public_protocols')
-      .maybeSingle();
-    if (Array.isArray(data?.value_json)) {
-      candidate = data.value_json.find(
+    const raw = sessionStorage.getItem(LOCAL_PROTOCOLS_KEY) || localStorage.getItem(LOCAL_PROTOCOLS_KEY);
+    if (raw) {
+      const localList: any[] = JSON.parse(raw);
+      candidate = localList.find(
         (item: any) => String(item.protocol || '').toUpperCase() === cleanProto
       );
     }
   } catch {
-    // Ignore network error
-  }
-
-  if (!candidate) {
-    try {
-      const raw = sessionStorage.getItem(LOCAL_PROTOCOLS_KEY) || localStorage.getItem(LOCAL_PROTOCOLS_KEY);
-      if (raw) {
-        const localList: any[] = JSON.parse(raw);
-        candidate = localList.find(
-          (item: any) => String(item.protocol || '').toUpperCase() === cleanProto
-        );
-      }
-    } catch {
-      // Ignore
-    }
+    // Ignore
   }
 
   if (!candidate) {
     return {
       found: false,
-      error: 'Protocolo não encontrado ou aguardando sincronização inicial pelo DPO. Confira se digitou todos os caracteres corretamente.',
+      error: 'Protocolo não encontrado ou dado de contato divergente. Confira se digitou todos os caracteres corretamente.',
     };
   }
 
@@ -952,7 +898,7 @@ export async function consultProtocolStatus(
     if (inputHash !== candidate.verifyHash) {
       return {
         found: false,
-        error: 'O e-mail ou telefone informado não corresponde ao registrado neste protocolo.',
+        error: 'Protocolo não encontrado ou dado de contato divergente. Confira se digitou todos os caracteres corretamente.',
       };
     }
   }
@@ -978,7 +924,7 @@ export async function consultProtocolStatus(
 }
 
 /**
- * Generates a temporary Signed URL (1 hour) for private attachments in `form-attachments` bucket (Art. 46 LGPD)
+ * Generates a temporary Signed URL (5 minutes) for private attachments in `form-attachments` bucket (Art. 46 LGPD)
  * and opens it in a new browser tab.
  */
 export async function openSecureAttachment(att: { url?: string; path?: string; name?: string }): Promise<void> {
@@ -991,8 +937,8 @@ export async function openSecureAttachment(att: { url?: string; path?: string; n
     }
   }
 
-  if (!storagePath) {
-    throw new Error('Caminho do anexo não encontrado para geração de URL assinada.');
+  if (!storagePath || storagePath.includes('..') || storagePath.startsWith('/')) {
+    throw new Error('Caminho do anexo inválido ou não encontrado para geração de URL assinada.');
   }
 
   const { data, error } = await supabase.storage
