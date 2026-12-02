@@ -71,6 +71,14 @@ export const MessagesTab: React.FC<MessagesTabProps> = ({
     }
   };
 
+  const handleOpenAttachment = async (att: { url?: string; path?: string; name?: string }) => {
+    try {
+      await openSecureAttachment(att);
+    } catch (err) {
+      onShowToast('error', formatFriendlyError(err, 'Não foi possível abrir o anexo com segurança.'));
+    }
+  };
+
   const handleOpenMessage = async (msg: ContactMessageRecord) => {
     setSelectedMsg(msg);
     if ((msg.status || 'pendente') === 'pendente') {
@@ -287,7 +295,7 @@ export const MessagesTab: React.FC<MessagesTabProps> = ({
                       <button
                         key={idx}
                         type="button"
-                        onClick={() => openSecureAttachment(att)}
+                        onClick={() => handleOpenAttachment(att)}
                         className="attachment-chip"
                         style={{ cursor: 'pointer', border: '1px solid #cbd5e1', background: '#ffffff' }}
                       >

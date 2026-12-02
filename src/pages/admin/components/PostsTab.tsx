@@ -13,6 +13,7 @@ import {
   Download,
 } from 'lucide-react';
 import { supabase } from '../../../lib/supabase';
+import { validateFile } from '../../../lib/formSecurity';
 import { CATEGORIES_DATA } from '../../../data/categoriesData';
 import {
   CategoryRecord,
@@ -24,6 +25,7 @@ import {
   generateSlugFromTitle,
 } from '../types';
 import { ConfirmModal } from './ConfirmModal';
+import { FieldHelp } from './FieldHelp';
 
 interface PostsTabProps {
   posts: PostRecord[];
@@ -140,17 +142,18 @@ export const PostsTab: React.FC<PostsTabProps> = ({
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      onShowToast('error', 'Selecione um arquivo de imagem válido (PNG, JPG, WEBP, GIF).');
-      return;
-    }
-    if (file.size > 10 * 1024 * 1024) {
-      onShowToast('error', 'A imagem deve ter no máximo 10 MB.');
+    const validation = await validateFile(file, {
+      maxSizeMB: 10,
+      allowedExtensions: ['jpg', 'jpeg', 'png', 'webp'],
+    });
+    if (!validation.valid) {
+      onShowToast('error', validation.error || 'Arquivo de imagem inválido ou bloqueado por segurança.');
+      if (imageInputRef.current) imageInputRef.current.value = '';
       return;
     }
     setIsUploadingImage(true);
     try {
-      const ext = file.name.split('.').pop() || 'png';
+      const ext = (file.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '');
       const cleanName = generateSlugFromTitle(file.name.replace(/\.[^/.]+$/, '')) || 'imagem';
       const filePath = `posts/${Date.now()}-${cleanName}.${ext}`;
       const { data, error } = await supabase.storage.from('media').upload(filePath, file, {
@@ -160,7 +163,7 @@ export const PostsTab: React.FC<PostsTabProps> = ({
       if (error) throw error;
       const { data: publicUrlData } = supabase.storage.from('media').getPublicUrl(data.path);
       setPostForm((prev) => ({ ...prev, featured_image_url: publicUrlData.publicUrl }));
-      onShowToast('success', 'Imagem enviada com sucesso!');
+      onShowToast('success', 'Imagem validada e enviada com sucesso!');
     } catch (err: any) {
       console.error('Erro no upload da imagem:', err);
       onShowToast('error', formatFriendlyError(err, 'Não foi possível enviar a imagem. Tente novamente.'));
@@ -173,12 +176,13 @@ export const PostsTab: React.FC<PostsTabProps> = ({
   const handlePdfUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.type !== 'application/pdf') {
-      onShowToast('error', 'Por favor, selecione um arquivo PDF válido.');
-      return;
-    }
-    if (file.size > 20 * 1024 * 1024) {
-      onShowToast('error', 'O arquivo PDF deve ter no máximo 20 MB.');
+    const validation = await validateFile(file, {
+      maxSizeMB: 20,
+      allowedExtensions: ['pdf'],
+    });
+    if (!validation.valid) {
+      onShowToast('error', validation.error || 'Arquivo PDF inválido ou bloqueado pela verificação de integridade.');
+      if (pdfInputRef.current) pdfInputRef.current.value = '';
       return;
     }
     setIsUploadingPdf(true);
@@ -188,11 +192,12 @@ export const PostsTab: React.FC<PostsTabProps> = ({
       const { data, error } = await supabase.storage.from('media').upload(filePath, file, {
         cacheControl: '3600',
         upsert: false,
+        contentType: 'application/pdf',
       });
       if (error) throw error;
       const { data: publicUrlData } = supabase.storage.from('media').getPublicUrl(data.path);
       setPostForm((prev) => ({ ...prev, pdf_url: publicUrlData.publicUrl }));
-      onShowToast('success', 'Arquivo PDF enviado com sucesso!');
+      onShowToast('success', 'Arquivo PDF validado e enviado com sucesso!');
     } catch (err: any) {
       console.error('Erro no upload do PDF:', err);
       onShowToast('error', formatFriendlyError(err, 'Não foi possível enviar o arquivo PDF. Tente novamente.'));
@@ -541,7 +546,10 @@ export const PostsTab: React.FC<PostsTabProps> = ({
 
               <div className="form-row">
                 <div className="form-group col-6">
-                  <label>Slug / Rota URL *</label>
+                  <label>
+                    Slug / Rota URL *
+                    <FieldHelp text="Endereço amigável usado na URL pública do artigo. Alterar o slug de um artigo já publicado pode quebrar links externos." example="cartilha-aspectos-lgpd" />
+                  </label>
                   <div style={{ display: 'flex', gap: '6px' }}>
                     <input
                       type="text"

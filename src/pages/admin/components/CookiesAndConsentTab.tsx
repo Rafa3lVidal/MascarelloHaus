@@ -22,6 +22,7 @@ import {
   formatFriendlyError,
 } from '../types';
 import { FieldHelp } from './FieldHelp';
+import { ConfirmModal } from './ConfirmModal';
 
 interface CookiesAndConsentTabProps {
   config: CookieBannerConfig;
@@ -29,6 +30,7 @@ interface CookiesAndConsentTabProps {
   currentUserId?: string;
   onChange: (next: CookieBannerConfig) => void;
   onShowToast: (type: 'success' | 'error', message: string) => void;
+  onRefresh?: () => Promise<void>;
   onAudit: (action: string, tableName: string, recordId: string, oldData?: any, newData?: any) => Promise<void>;
 }
 
@@ -38,11 +40,15 @@ export const CookiesAndConsentTab: React.FC<CookiesAndConsentTabProps> = ({
   currentUserId,
   onChange,
   onShowToast,
+  onRefresh,
   onAudit,
 }) => {
   const [subTab, setSubTab] = useState<'banner' | 'inventory' | 'logs'>('banner');
   const [saving, setSaving] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  const [consentStatusFilter, setConsentStatusFilter] = useState<'all' | 'granted' | 'revoked'>('all');
+  const [revokeTarget, setRevokeTarget] = useState<ConsentRecord | null>(null);
+  const [revoking, setRevoking] = useState(false);
 
   // Cookie Inventory modal state
   const [editingCookie, setEditingCookie] = useState<CookieTableItem | null>(null);
@@ -103,13 +109,44 @@ export const CookiesAndConsentTab: React.FC<CookiesAndConsentTabProps> = ({
     await persistCookieConfig(nextConfig, 'Cookie removido do inventário.');
   };
 
+  const handleRevokeConsent = async () => {
+    if (!revokeTarget) return;
+    setRevoking(true);
+    try {
+      const { error } = await supabase
+        .from('consent_records')
+        .update({ granted: false })
+        .eq('id', revokeTarget.id);
+      if (error) throw error;
+
+      await onAudit(
+        'UPDATE',
+        'consent_records',
+        revokeTarget.id,
+        { granted: revokeTarget.granted },
+        { granted: false, reason: 'revoked_by_dpo_art18_ix' }
+      );
+      setRevokeTarget(null);
+      onShowToast('success', 'Revogação de consentimento registrada (Art. 8º, § 5º e Art. 18, IX LGPD).');
+      await onRefresh?.();
+    } catch (err) {
+      onShowToast('error', formatFriendlyError(err, 'Não foi possível revogar o consentimento.'));
+    } finally {
+      setRevoking(false);
+    }
+  };
+
   const filteredConsents = consentRecords.filter((c) => {
     const q = searchTerm.toLowerCase();
-    return (
+    const matchesSearch =
       c.consent_type.toLowerCase().includes(q) ||
       c.policy_version.toLowerCase().includes(q) ||
-      (c.user_identifier || '').toLowerCase().includes(q)
-    );
+      (c.user_identifier || '').toLowerCase().includes(q);
+    const matchesStatus =
+      consentStatusFilter === 'all' ||
+      (consentStatusFilter === 'granted' && c.granted) ||
+      (consentStatusFilter === 'revoked' && !c.granted);
+    return matchesSearch && matchesStatus;
   });
 
   const totalGranted = consentRecords.filter((c) => c.granted).length;
@@ -173,6 +210,16 @@ export const CookiesAndConsentTab: React.FC<CookiesAndConsentTabProps> = ({
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
             </div>
+            <select
+              className="filter-select"
+              value={consentStatusFilter}
+              onChange={(e) => setConsentStatusFilter(e.target.value as 'all' | 'granted' | 'revoked')}
+              aria-label="Filtrar consentimentos por status"
+            >
+              <option value="all">Todos ({consentRecords.length})</option>
+              <option value="granted">Concedidos ({totalGranted})</option>
+              <option value="revoked">Essenciais / Revogados ({totalEssentialOnly})</option>
+            </select>
             <button
               type="button"
               className="btn-outline-admin"
@@ -541,12 +588,13 @@ export const CookiesAndConsentTab: React.FC<CookiesAndConsentTabProps> = ({
                   <th>Versão</th>
                   <th>Identificador Anônimo</th>
                   <th>Data / Hora</th>
+                  <th>Ações</th>
                 </tr>
               </thead>
               <tbody>
                 {filteredConsents.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="table-empty-cell">
+                    <td colSpan={6} className="table-empty-cell">
                       Nenhum registro de consentimento encontrado.
                     </td>
                   </tr>
@@ -558,7 +606,7 @@ export const CookiesAndConsentTab: React.FC<CookiesAndConsentTabProps> = ({
                       </td>
                       <td>
                         <span className={`badge-tone ${c.granted ? 'success' : 'neutral'}`}>
-                          {c.granted ? 'Concedido' : 'Apenas Essenciais'}
+                          {c.granted ? 'Concedido' : 'Essencial / Revogado'}
                         </span>
                       </td>
                       <td>v{c.policy_version}</td>
@@ -566,6 +614,20 @@ export const CookiesAndConsentTab: React.FC<CookiesAndConsentTabProps> = ({
                         <span className="table-subtext">{c.user_identifier || 'Anônimo'}</span>
                       </td>
                       <td className="tabular-nums">{formatDateTimeBR(c.created_at)}</td>
+                      <td>
+                        {c.granted ? (
+                          <button
+                            type="button"
+                            className="btn-outline-danger"
+                            onClick={() => setRevokeTarget(c)}
+                            title="Registrar revogação de consentimento (Art. 18, IX LGPD)"
+                          >
+                            Revogar
+                          </button>
+                        ) : (
+                          <span className="table-subtext">—</span>
+                        )}
+                      </td>
                     </tr>
                   ))
                 )}
@@ -679,6 +741,16 @@ export const CookiesAndConsentTab: React.FC<CookiesAndConsentTabProps> = ({
           </div>
         </div>
       )}
+      <ConfirmModal
+        open={Boolean(revokeTarget)}
+        title="Registrar Revogação de Consentimento (Art. 18, IX)"
+        message={`Confirma a revogação do consentimento "${revokeTarget?.consent_type || ''}" (${revokeTarget?.user_identifier || 'Anônimo'})? A alteração será registrada na trilha de auditoria.`}
+        confirmLabel="Confirmar Revogação"
+        variant="danger"
+        busy={revoking}
+        onConfirm={handleRevokeConsent}
+        onCancel={() => setRevokeTarget(null)}
+      />
     </div>
   );
 };

@@ -17,8 +17,10 @@ import {
   RefreshCw,
   FileText,
   Scale,
+  Users,
 } from 'lucide-react';
 import { supabase } from '../../../lib/supabase';
+import { LEGAL_CONFIG } from '../../../config/legal';
 import {
   DEFAULT_LGPD_GOVERNANCE_CONFIG,
   DataProcessorItem,
@@ -31,16 +33,24 @@ import {
 import {
   ConsentRecord,
   ContactMessageRecord,
+  QuizSubmissionRecord,
+  ROLE_LABELS,
+  UserProfile,
+  UserRole,
   exportToCsv,
   formatDateBR,
   formatFriendlyError,
 } from '../types';
 import { FieldHelp } from './FieldHelp';
+import { ConfirmModal } from './ConfirmModal';
 
 interface GovernanceAndRopaTabProps {
   config: LgpdGovernanceConfig;
   messages?: ContactMessageRecord[];
+  quizSubmissions?: QuizSubmissionRecord[];
   consentRecords?: ConsentRecord[];
+  staffProfiles?: UserProfile[];
+  currentUserRole?: UserRole;
   currentUserId?: string;
   onChange: (next: LgpdGovernanceConfig) => void;
   onShowToast: (type: 'success' | 'error', message: string) => void;
@@ -73,17 +83,23 @@ const TRANSFER_MECHANISM_LABELS: Record<DataProcessorItem['transferMechanism'], 
 export const GovernanceAndRopaTab: React.FC<GovernanceAndRopaTabProps> = ({
   config,
   messages = [],
+  quizSubmissions = [],
   consentRecords = [],
+  staffProfiles = [],
+  currentUserRole = 'editor',
   currentUserId,
   onChange,
   onShowToast,
   onRefresh,
   onAudit,
 }) => {
-  const [subTab, setSubTab] = useState<'ropa' | 'ripd_lia' | 'processors' | 'retention' | 'incidents' | 'dpo'>('ropa');
+  const [subTab, setSubTab] = useState<'ropa' | 'ripd_lia' | 'processors' | 'retention' | 'incidents' | 'dpo' | 'access'>('ropa');
   const [searchTerm, setSearchTerm] = useState('');
   const [saving, setSaving] = useState(false);
   const [purging, setPurging] = useState(false);
+  const [confirmPurgeOpen, setConfirmPurgeOpen] = useState(false);
+  const [pendingRoleChange, setPendingRoleChange] = useState<{ profile: UserProfile; nextRole: UserRole } | null>(null);
+  const [updatingRole, setUpdatingRole] = useState(false);
 
   const ripdList = config.ripdRecords || DEFAULT_LGPD_GOVERNANCE_CONFIG.ripdRecords;
   const liaList = config.liaRecords || DEFAULT_LGPD_GOVERNANCE_CONFIG.liaRecords;
@@ -108,13 +124,31 @@ export const GovernanceAndRopaTab: React.FC<GovernanceAndRopaTabProps> = ({
   const persistGovernance = async (nextConfig: LgpdGovernanceConfig, successMessage: string) => {
     setSaving(true);
     try {
-      const { error } = await supabase.from('site_settings').upsert({
-        key: 'lgpd_governance',
-        value_json: nextConfig,
-        updated_by: currentUserId || null,
-        updated_at: new Date().toISOString(),
-      });
-      if (error) throw error;
+      const nowIso = new Date().toISOString();
+      // Separa incidentes na chave privada `lgpd_incidents` (acesso restrito a DPO/Admin via RLS)
+      const publicGovernancePayload: LgpdGovernanceConfig = {
+        ...nextConfig,
+        incidents: [],
+      };
+
+      const [govRes, incRes] = await Promise.all([
+        supabase.from('site_settings').upsert({
+          key: 'lgpd_governance',
+          value_json: publicGovernancePayload,
+          updated_by: currentUserId || null,
+          updated_at: nowIso,
+        }),
+        supabase.from('site_settings').upsert({
+          key: 'lgpd_incidents',
+          value_json: { incidents: nextConfig.incidents || [] },
+          updated_by: currentUserId || null,
+          updated_at: nowIso,
+        }),
+      ]);
+
+      if (govRes.error) throw govRes.error;
+      if (incRes.error) throw incRes.error;
+
       await onAudit('UPDATE', 'site_settings', 'lgpd_governance', null, {
         dpoEmail: nextConfig.dpoEmail,
         substituteDpoEmail: nextConfig.substituteDpoEmail,
@@ -129,6 +163,45 @@ export const GovernanceAndRopaTab: React.FC<GovernanceAndRopaTabProps> = ({
       onShowToast('error', formatFriendlyError(err, 'Não foi possível salvar os dados de governança LGPD.'));
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleConfirmRoleChange = async () => {
+    if (!pendingRoleChange) return;
+    const { profile: target, nextRole } = pendingRoleChange;
+
+    // Impede rebaixamento do último administrador ativo
+    if (target.role === 'admin' && nextRole !== 'admin') {
+      const adminCount = staffProfiles.filter((p) => p.role === 'admin').length;
+      if (adminCount <= 1) {
+        onShowToast('error', 'Não é possível remover o perfil de Administrador do único administrador ativo.');
+        setPendingRoleChange(null);
+        return;
+      }
+    }
+
+    setUpdatingRole(true);
+    try {
+      const { error } = await supabase
+        .from('profiles')
+        .update({ role: nextRole, updated_at: new Date().toISOString() })
+        .eq('id', target.id);
+      if (error) throw error;
+
+      await onAudit(
+        'UPDATE',
+        'profiles',
+        target.id,
+        { role: target.role, email: target.email },
+        { role: nextRole, email: target.email }
+      );
+      setPendingRoleChange(null);
+      onShowToast('success', `Perfil de ${target.full_name} atualizado para ${ROLE_LABELS[nextRole]}.`);
+      await onRefresh?.();
+    } catch (err) {
+      onShowToast('error', formatFriendlyError(err, 'Não foi possível atualizar o perfil de acesso.'));
+    } finally {
+      setUpdatingRole(false);
     }
   };
 
@@ -246,7 +319,7 @@ export const GovernanceAndRopaTab: React.FC<GovernanceAndRopaTabProps> = ({
   const handleGenerateAnpdIncidentDraft = (inc: SecurityIncidentItem) => {
     const draft = `COMUNICAÇÃO PRELIMINAR/COMPLETA DE INCIDENTE DE SEGURANÇA (Art. 48 da Lei nº 13.709/2018 e Resolução CD/ANPD nº 15/2024)
 ---------------------------------------------------------------------------------
-1. Controlador: Mascârello Haus Advocacia e Consultoria
+1. Controlador: ${LEGAL_CONFIG.company.legalName} — CNPJ ${LEGAL_CONFIG.company.cnpj}
 2. Encarregada pelo Tratamento de Dados (DPO): ${config.dpoName} (${config.dpoEmail} | ${config.dpoPhone})
 3. Encarregado Substituto: ${config.substituteDpoName || '-'} (${config.substituteDpoEmail || '-'})
 4. Identificação do Incidente: ${inc.title}
@@ -255,7 +328,7 @@ export const GovernanceAndRopaTab: React.FC<GovernanceAndRopaTabProps> = ({
 7. Dimensões Afetadas (CID): ${(inc.cidDimensions || ['Confidencialidade']).join(', ')}
 8. Natureza e Categoria dos Dados Pessoais Afetados: ${inc.affectedData || 'Em apuração'}
 9. Número Estimado de Titulares Afetados: ${inc.estimatedSubjects}
-10. Medidas Técnicas e de Segurança Utilizadas (Art. 48, § 1º, III): Criptografia TLS 1.3 / AES-256, RLS, anonimização de IP por hash SHA-256 e controle de acesso MFA/2FA.
+10. Medidas Técnicas e de Segurança Utilizadas (Art. 48, § 1º, III): Criptografia TLS 1.3 / AES-256, políticas RLS no banco de dados, anonimização de IP por hash SHA-256, controle de acesso por função (RBAC) e trilha de auditoria imutável.
 11. Medidas de Contenção e Mitigação Adotadas (Art. 48, § 1º, VI): ${inc.containmentActions || 'Isolamento imediato, rotação de credenciais e auditoria forense.'}
 12. Justificativa de Prazo (se aplicável — Art. 48, § 1º, V): ${inc.delayJustification || 'Comunicação realizada tempestivamente dentro do prazo regulamentar de 3 dias úteis.'}
 ---------------------------------------------------------------------------------`;
@@ -295,20 +368,18 @@ export const GovernanceAndRopaTab: React.FC<GovernanceAndRopaTabProps> = ({
     (c) => new Date(c.created_at).getTime() < logsCutoffMs
   );
 
-  const handleExecuteRetentionPurge = async () => {
-    if (expiredMessages.length === 0 && expiredConsents.length === 0) {
-      onShowToast('success', 'Nenhum registro ultrapassou o prazo legal de retenção configurado.');
-      return;
-    }
-    const ok = window.confirm(
-      `Confirma a execução da Política de Término de Tratamento e Descarte Seguro (Arts. 15 e 16 da LGPD)?\n\n• Mensagens vencidas a anonimizar: ${expiredMessages.length}\n• Logs de consentimento vencidos a expurgar: ${expiredConsents.length}`
-    );
-    if (!ok) return;
+  const expiredQuizzes = quizSubmissions.filter(
+    (q) =>
+      new Date(q.created_at).getTime() < contactCutoffMs &&
+      q.contact_name !== '[ANONIMIZADO ART. 16 LGPD]' &&
+      q.contact_name !== '[ANONIMIZADO ART. 18 LGPD]'
+  );
 
+  const executeRetentionPurge = async () => {
     setPurging(true);
     try {
       for (const msg of expiredMessages) {
-        await supabase
+        const { error: msgErr } = await supabase
           .from('contact_messages')
           .update({
             name: '[ANONIMIZADO ART. 16 LGPD]',
@@ -318,18 +389,45 @@ export const GovernanceAndRopaTab: React.FC<GovernanceAndRopaTabProps> = ({
             attachments_json: [],
           })
           .eq('id', msg.id);
+        if (msgErr) throw msgErr;
+      }
+
+      for (const quiz of expiredQuizzes) {
+        const { error: qErr } = await supabase
+          .from('quiz_submissions')
+          .update({
+            contact_name: '[ANONIMIZADO ART. 16 LGPD]',
+            contact_email: 'expurgado@lgpd.local',
+          })
+          .eq('id', quiz.id);
+        if (qErr) throw qErr;
       }
 
       for (const c of expiredConsents) {
-        await supabase.from('consent_records').delete().eq('id', c.id);
+        const { error: cErr } = await supabase.from('consent_records').delete().eq('id', c.id);
+        if (cErr) throw cErr;
+      }
+
+      let attachmentsDeleted = 0;
+      try {
+        const { data: rpcCount } = await supabase.rpc('cleanup_expired_form_attachments');
+        if (typeof rpcCount === 'number') attachmentsDeleted = rpcCount;
+      } catch {
+        // Best-effort RPC execution if migration applied
       }
 
       await onAudit('RETENTION_PURGE', 'governance_lifecycle', 'arts_15_16', null, {
         expiredMessagesAnonymized: expiredMessages.length,
+        expiredQuizzesAnonymized: expiredQuizzes.length,
         expiredConsentsDeleted: expiredConsents.length,
+        expiredAttachmentsDeleted: attachmentsDeleted,
       });
 
-      onShowToast('success', 'Expurgo e anonimização de término de tratamento (Arts. 15 e 16) concluídos!');
+      setConfirmPurgeOpen(false);
+      onShowToast(
+        'success',
+        `Expurgo concluído: ${expiredMessages.length} contato(s), ${expiredQuizzes.length} avaliação(ões), ${expiredConsents.length} consentimento(s) e ${attachmentsDeleted} anexo(s) vencido(s).`
+      );
       await onRefresh?.();
     } catch (err) {
       onShowToast('error', formatFriendlyError(err, 'Erro ao executar rotina de retenção/expurgo.'));
@@ -395,6 +493,13 @@ export const GovernanceAndRopaTab: React.FC<GovernanceAndRopaTabProps> = ({
             onClick={() => setSubTab('dpo')}
           >
             <UserCheck size={14} /> DPO Titular & Substituto (Art. 41)
+          </button>
+          <button
+            type="button"
+            className={`subtab-pill ${subTab === 'access' ? 'active' : ''}`}
+            onClick={() => setSubTab('access')}
+          >
+            <Users size={14} /> Acessos & Responsabilidades ({staffProfiles.length})
           </button>
         </div>
 
@@ -466,7 +571,7 @@ export const GovernanceAndRopaTab: React.FC<GovernanceAndRopaTabProps> = ({
                   thirdParties: 'Sem compartilhamento externo',
                   internationalTransfer: 'Infraestrutura em nuvem com Cláusulas-Padrão ANPD',
                   retentionPeriod: '5 anos',
-                  securityMeasures: 'Criptografia TLS 1.3 / AES-256 e controle de acesso restrito com 2FA',
+                  securityMeasures: 'Criptografia TLS 1.3 / AES-256, políticas RLS e controle de acesso por função (RBAC)',
                   status: 'ativo',
                 });
               }}
@@ -1030,6 +1135,8 @@ export const GovernanceAndRopaTab: React.FC<GovernanceAndRopaTabProps> = ({
                 <div style={{ fontSize: '0.88rem', color: '#475569' }}>
                   • Mensagens de contato vencidas (&gt; {retentionMonthsContact} meses):{' '}
                   <strong>{expiredMessages.length} registro(s)</strong>
+                  <br />• Avaliações de conformidade vencidas (&gt; {retentionMonthsContact} meses):{' '}
+                  <strong>{expiredQuizzes.length} registro(s)</strong>
                   <br />• Registros de consentimento vencidos (&gt; {retentionMonthsLogs} meses):{' '}
                   <strong>{expiredConsents.length} registro(s)</strong>
                 </div>
@@ -1048,7 +1155,13 @@ export const GovernanceAndRopaTab: React.FC<GovernanceAndRopaTabProps> = ({
                   type="button"
                   className="btn-save-main"
                   disabled={purging}
-                  onClick={handleExecuteRetentionPurge}
+                  onClick={() => {
+                    if (expiredMessages.length === 0 && expiredQuizzes.length === 0 && expiredConsents.length === 0) {
+                      onShowToast('success', 'Nenhum registro ultrapassou o prazo legal de retenção configurado.');
+                      return;
+                    }
+                    setConfirmPurgeOpen(true);
+                  }}
                 >
                   <Trash2 size={15} />{' '}
                   {purging ? 'Executando Expurgo...' : 'Executar Anonimização / Expurgo (Art. 16)'}
@@ -1441,6 +1554,124 @@ export const GovernanceAndRopaTab: React.FC<GovernanceAndRopaTabProps> = ({
         </div>
       )}
 
+      {/* SUBTAB 7: CONTROLE DE ACESSOS E RESPONSABILIDADES (RBAC — Art. 46 e Art. 50 LGPD) */}
+      {subTab === 'access' && (
+        <div className="settings-form-container" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          <div className="settings-section">
+            <h3 className="settings-section-title">
+              <Users size={18} /> Controle de Acessos e Usuários Autorizados (RBAC)
+            </h3>
+            <p className="settings-section-desc">
+              Relação real de usuários com acesso ao painel administrativo, sincronizada com a tabela <code>public.profiles</code> e protegida por políticas RLS no PostgreSQL. Apenas perfis de <strong>Administrador</strong> podem alterar níveis de permissão.
+            </p>
+
+            <div className="table-responsive">
+              <table className="admin-table">
+                <thead>
+                  <tr>
+                    <th>Nome</th>
+                    <th>E-mail Institucional</th>
+                    <th>Perfil de Acesso</th>
+                    <th>Cadastrado em</th>
+                    {currentUserRole === 'admin' && <th>Gerenciar Perfil</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {staffProfiles.length === 0 ? (
+                    <tr>
+                      <td colSpan={currentUserRole === 'admin' ? 5 : 4} className="table-empty-cell">
+                        Nenhum perfil administrativo carregado ou permissão restrita.
+                      </td>
+                    </tr>
+                  ) : (
+                    staffProfiles.map((sp) => (
+                      <tr key={sp.id}>
+                        <td>
+                          <strong>{sp.full_name}</strong>
+                          {sp.id === currentUserId && (
+                            <span className="badge-tone info" style={{ marginLeft: '8px', fontSize: '0.68rem' }}>
+                              Você
+                            </span>
+                          )}
+                        </td>
+                        <td>{sp.email}</td>
+                        <td>
+                          <span
+                            className={`badge-tone ${
+                              sp.role === 'admin' ? 'purple' : sp.role === 'dpo' ? 'success' : 'neutral'
+                            }`}
+                          >
+                            {ROLE_LABELS[sp.role] || sp.role}
+                          </span>
+                        </td>
+                        <td className="tabular-nums">{formatDateBR(sp.created_at)}</td>
+                        {currentUserRole === 'admin' && (
+                          <td>
+                            <select
+                              className="filter-select"
+                              aria-label={`Alterar perfil de ${sp.full_name}`}
+                              value={sp.role}
+                              disabled={updatingRole}
+                              onChange={(e) => {
+                                const nextRole = e.target.value as UserRole;
+                                if (nextRole !== sp.role) {
+                                  setPendingRoleChange({ profile: sp, nextRole });
+                                }
+                              }}
+                            >
+                              <option value="admin">Administrador</option>
+                              <option value="dpo">Encarregado (DPO)</option>
+                              <option value="editor">Editor de Conteúdo</option>
+                            </select>
+                          </td>
+                        )}
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div className="settings-section">
+            <h3 className="settings-section-title">
+              <Scale size={18} /> Matriz de Responsabilidades e Menor Privilégio (Art. 46 e Art. 50)
+            </h3>
+            <p className="settings-section-desc">
+              Cada perfil possui escopo estritamente isolado tanto na interface quanto nas políticas RLS do banco de dados:
+            </p>
+            <div className="table-responsive">
+              <table className="admin-table">
+                <thead>
+                  <tr>
+                    <th>Perfil</th>
+                    <th>Escopo Operacional Autorizado</th>
+                    <th>Responsabilidades LGPD</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><span className="badge-tone purple">Administrador</span></td>
+                    <td>Acesso integral a conteúdo, configurações, LGPD, denúncias, auditoria e gestão de perfis.</td>
+                    <td>Garantir segurança técnica, revisão periódica de acessos e segregação de funções (Art. 46).</td>
+                  </tr>
+                  <tr>
+                    <td><span className="badge-tone success">Encarregado (DPO)</span></td>
+                    <td>Requisições de Titulares (Art. 18), Cookies/Consentimentos, Governança/ROPA/RIPD/Incidentes, Documentos Legais, Denúncias, Conformidade e Auditoria.</td>
+                    <td>Atender titulares e a ANPD (Art. 41), manter ROPA/RIPD atualizados e conduzir comunicação de incidentes (Res. 15/2024).</td>
+                  </tr>
+                  <tr>
+                    <td><span className="badge-tone neutral">Editor de Conteúdo</span></td>
+                    <td>Artigos/Publicações, Páginas/Áreas de Atuação, Textos da Home e Mensagens de Contato (sem acesso a requisições LGPD, denúncias, incidentes ou auditoria).</td>
+                    <td>Publicar conteúdo institucional sem coletar ou expor dados pessoais desnecessários (Art. 6º, III).</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* MODAL: ROPA */}
       {editingRopa && (
         <div className="admin-modal-backdrop" role="dialog" aria-modal="true" onClick={() => setEditingRopa(null)}>
@@ -1623,7 +1854,7 @@ export const GovernanceAndRopaTab: React.FC<GovernanceAndRopaTabProps> = ({
                     Medidas Técnicas e Administrativas de Segurança (Art. 46)
                     <FieldHelp
                       text="O que o escritório faz para proteger esses dados contra vazamento ou acesso indevido?"
-                      example="Senhas fortes, 2FA, criptografia, acesso restrito à equipe"
+                      example="Senhas fortes, controle de acesso RBAC/RLS, criptografia, acesso restrito à equipe"
                     />
                   </label>
                   <input
@@ -1771,7 +2002,7 @@ export const GovernanceAndRopaTab: React.FC<GovernanceAndRopaTabProps> = ({
                   <label>
                     4. Medidas, Salvaguardas e Mecanismos de Mitigação de Risco (Art. 38, parágrafo único, IV)
                     <FieldHelp
-                      text="Liste as proteções usadas para reduzir esse risco (criptografia, acesso restrito, 2FA, anonimização)."
+                      text="Liste as proteções usadas para reduzir esse risco (criptografia, acesso restrito RBAC/RLS, anonimização)."
                     />
                   </label>
                   <textarea
@@ -2004,7 +2235,7 @@ export const GovernanceAndRopaTab: React.FC<GovernanceAndRopaTabProps> = ({
                     Serviço Prestado / Escopo do Tratamento
                     <FieldHelp
                       text="Explique resumidamente o que esse fornecedor faz para o escritório."
-                      example="Hospedagem do banco de dados criptografado e autenticação 2FA."
+                      example="Hospedagem do banco de dados criptografado e controle de acesso RLS."
                     />
                   </label>
                   <textarea
@@ -2224,6 +2455,33 @@ export const GovernanceAndRopaTab: React.FC<GovernanceAndRopaTabProps> = ({
                 </div>
                 <div className="form-group form-group-full">
                   <label>
+                    Dimensões de Segurança Afetadas (Tríade CID — Res. ANPD nº 15/2024)
+                    <FieldHelp text="Marque quais propriedades de segurança foram comprometidas no incidente: Confidencialidade (acesso indevido), Integridade (alteração indevida) ou Disponibilidade (indisponibilidade/perda)." />
+                  </label>
+                  <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap', marginTop: '4px' }}>
+                    {(['Confidencialidade', 'Integridade', 'Disponibilidade'] as const).map((dim) => {
+                      const currentDims = editingIncident.cidDimensions || [];
+                      const checked = currentDims.includes(dim);
+                      return (
+                        <label key={dim} className="checkbox-inline-label" style={{ padding: '4px 0' }}>
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={(e) => {
+                              const nextDims = e.target.checked
+                                ? [...currentDims, dim]
+                                : currentDims.filter((d) => d !== dim);
+                              setEditingIncident({ ...editingIncident, cidDimensions: nextDims });
+                            }}
+                          />
+                          <span>{dim}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div className="form-group form-group-full">
+                  <label>
                     Dados Pessoais Afetados (Art. 48, § 1º, I e II)
                     <FieldHelp
                       text="Quais informações foram expostas, perdidas ou acessadas sem permissão."
@@ -2321,6 +2579,31 @@ export const GovernanceAndRopaTab: React.FC<GovernanceAndRopaTabProps> = ({
           </div>
         </div>
       )}
+      <ConfirmModal
+        open={confirmPurgeOpen}
+        title="Executar Expurgo e Anonimização (Arts. 15 e 16 LGPD)"
+        message={`Confirma a execução da política de término de tratamento? Serão anonimizadas ${expiredMessages.length} mensagem(ns) de contato, ${expiredQuizzes.length} avaliação(ões) de fornecedores e expurgados ${expiredConsents.length} log(s) de consentimento vencidos, além da tentativa de limpeza de anexos expirados no storage.`}
+        confirmLabel="Executar Expurgo Seguro"
+        variant="danger"
+        busy={purging}
+        onConfirm={executeRetentionPurge}
+        onCancel={() => setConfirmPurgeOpen(false)}
+      />
+
+      <ConfirmModal
+        open={Boolean(pendingRoleChange)}
+        title="Confirmar Alteração de Perfil de Acesso (RBAC)"
+        message={
+          pendingRoleChange
+            ? `Deseja alterar o perfil de "${pendingRoleChange.profile.full_name}" (${pendingRoleChange.profile.email}) de ${ROLE_LABELS[pendingRoleChange.profile.role]} para ${ROLE_LABELS[pendingRoleChange.nextRole]}? Esta alteração modifica imediatamente as permissões no banco de dados e será registrada na auditoria.`
+            : ''
+        }
+        confirmLabel="Confirmar Alteração"
+        variant="primary"
+        busy={updatingRole}
+        onConfirm={handleConfirmRoleChange}
+        onCancel={() => setPendingRoleChange(null)}
+      />
     </div>
   );
 };

@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { Edit, ExternalLink, Search, X, Save, Layers, FileText, Plus } from 'lucide-react';
 import { supabase } from '../../../lib/supabase';
+import { sanitizeRichHtml } from '../../../lib/htmlSanitizer';
 import { PageRecord, PracticeAreaRecord, formatFriendlyError, generateSlugFromTitle } from '../types';
+import { FieldHelp } from './FieldHelp';
 
 interface PagesAndAreasTabProps {
   pages: PageRecord[];
@@ -81,7 +83,7 @@ export const PagesAndAreasTab: React.FC<PagesAndAreasTabProps> = ({
         title: pageForm.title.trim(),
         seo_title: pageForm.seo_title.trim(),
         seo_description: pageForm.seo_description.trim(),
-        content_html: pageForm.content_html,
+        content_html: sanitizeRichHtml(pageForm.content_html),
         is_published: pageForm.is_published,
         updated_at: new Date().toISOString(),
       };
@@ -156,7 +158,7 @@ export const PagesAndAreasTab: React.FC<PagesAndAreasTabProps> = ({
         title,
         slug,
         short_description: areaForm.short_description.trim(),
-        full_content_html: areaForm.full_content_html.trim() || `<p>${areaForm.short_description.trim()}</p>`,
+        full_content_html: sanitizeRichHtml(areaForm.full_content_html.trim()) || `<p>${areaForm.short_description.trim()}</p>`,
         order_index: Number(areaForm.order_index) || 0,
         is_active: areaForm.is_active,
         updated_at: new Date().toISOString(),
@@ -399,7 +401,10 @@ export const PagesAndAreasTab: React.FC<PagesAndAreasTabProps> = ({
 
               <div className="form-row">
                 <div className="form-group col-6">
-                  <label>Título SEO (Google / Buscadores)</label>
+                  <label>
+                    Título SEO (Google / Buscadores)
+                    <FieldHelp text="Título exibido nos resultados do Google e na aba do navegador para esta página." />
+                  </label>
                   <input
                     type="text"
                     className="form-control"
@@ -408,7 +413,10 @@ export const PagesAndAreasTab: React.FC<PagesAndAreasTabProps> = ({
                   />
                 </div>
                 <div className="form-group col-6">
-                  <label>Status de Publicação</label>
+                  <label>
+                    Status de Publicação
+                    <FieldHelp text="Páginas ocultas deixam de aparecer para visitantes públicos, mas permanecem salvas no painel." />
+                  </label>
                   <select
                     className="form-control"
                     value={pageForm.is_published ? 'true' : 'false'}

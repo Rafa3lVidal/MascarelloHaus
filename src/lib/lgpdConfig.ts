@@ -251,7 +251,7 @@ export const DEFAULT_LGPD_GOVERNANCE_CONFIG: LgpdGovernanceConfig = {
       internationalTransfer: 'Armazenamento criptografado em nuvem (Cláusulas-Padrão ANPD)',
       retentionPeriod: '5 anos após encerramento + prazos prescricionais legais (Art. 16, I)',
       retentionDays: 1825,
-      securityMeasures: 'Controle de acesso restrito (RBAC), 2FA, criptografia TLS 1.3/AES-256 e backup seguro',
+      securityMeasures: 'Controle de acesso restrito por função (RBAC), políticas RLS, criptografia TLS 1.3/AES-256 e backup seguro',
       status: 'ativo',
     },
     {
@@ -302,7 +302,7 @@ export const DEFAULT_LGPD_GOVERNANCE_CONFIG: LgpdGovernanceConfig = {
       internationalTransfer: 'Infraestrutura de nuvem com criptografia em repouso',
       retentionPeriod: 'Vigência da relação comercial + 5 anos',
       retentionDays: 1825,
-      securityMeasures: 'Controle de acesso autenticado com 2FA, direito à revisão humana (Art. 20) e auditoria',
+      securityMeasures: 'Controle de acesso autenticado com RBAC/RLS, direito à revisão humana (Art. 20) e trilha de auditoria',
       status: 'ativo',
     },
     {
@@ -340,7 +340,7 @@ export const DEFAULT_LGPD_GOVERNANCE_CONFIG: LgpdGovernanceConfig = {
       probability: 'baixa',
       impact: 'alto',
       mitigationMeasures:
-        '1) Anonimização por padrão na interface; 2) Substituição de IP por hash efêmero SHA-256; 3) Armazenamento de anexos em bucket privado restrito por RLS e URLs assinadas temporárias; 4) Acesso restrito com MFA/2FA e trilha de auditoria imutável.',
+        '1) Anonimização por padrão na interface; 2) Substituição de IP por hash efêmero SHA-256; 3) Armazenamento de anexos em bucket privado restrito por RLS e URLs assinadas temporárias; 4) Controle de acesso por função (RBAC) e trilha de auditoria imutável.',
       dpoOpinion:
         'Parecer Favorável: As salvaguardas técnicas e administrativas implementadas mitigam os riscos a nível residual aceitável, atendendo aos Arts. 6º, 38 e 46 da LGPD.',
       status: 'vigente',
@@ -438,7 +438,7 @@ export const DEFAULT_LGPD_GOVERNANCE_CONFIG: LgpdGovernanceConfig = {
       country: 'Brasil (Videira — SC)',
       isInternationalTransfer: false,
       transferMechanism: 'nacional',
-      securityCertifications: 'Privacy by Design, Segurança de Aplicação (OWASP Top 10) e Controle de Acesso 2FA',
+      securityCertifications: 'Privacy by Design, Segurança de Aplicação (OWASP Top 10) e Controle de Acesso RBAC/RLS',
       dpaSigned: true,
       lastAuditDate: '2026-11-16',
       status: 'ativo',
@@ -538,7 +538,7 @@ export const DEFAULT_PRIVACY_TEMPLATE_HTML = `<p><em>O presente Aviso de Privaci
 <p>Não comercializamos dados pessoais. Para operação do portal, contamos com os operadores tecnológicos <strong>Supabase Inc.</strong> (banco de dados e armazenamento privado de anexos), <strong>Vercel Inc.</strong> (hospedagem e mitigação DDoS) e <strong>${LEGAL_CONFIG.developer.name}</strong> (desenvolvimento e suporte técnico). A relação completa de operadores, papéis e mecanismos de transferência internacional pode ser consultada na aba <a href="/central-de-protecao-de-dados/?aba=direitos">Direitos, DPO &amp; Operadores</a>. Quando houver processamento em data centers no exterior, aplicam-se os Arts. 33 a 36 da LGPD e a Resolução CD/ANPD nº 19/2024, com Cláusulas-Padrão Contratuais e conexão protegida por encriptação (TLS 1.3 e AES-256).</p>
 
 <h3>7. Segurança da Informação e Comunicação de Incidentes (Arts. 46 a 49 e Res. CD/ANPD nº 15/2024)</h3>
-<p>Adotamos controles técnicos de segurança desde a concepção (<em>Privacy by Design</em>): autenticação multifator (2FA), controle de acesso por função (RBAC), anonimização de IP por hash SHA-256, verificação de integridade de anexos, bucket privado com URLs assinadas de curta duração (5 minutos) e trilha de auditoria. Na ocorrência de incidente de segurança que possa acarretar risco ou dano relevante aos titulares, a comunicação à ANPD e aos titulares afetados será efetuada no prazo regulamentar de <strong>3 (três) dias úteis</strong>, nos termos da Resolução CD/ANPD nº 15/2024.</p>
+<p>Adotamos controles técnicos de segurança desde a concepção (<em>Privacy by Design</em>): autenticação segura com controle de acesso por função (RBAC) e políticas de isolamento no banco (RLS), anonimização de IP por hash SHA-256, verificação de integridade de anexos, bucket privado com URLs assinadas de curta duração (5 minutos) e trilha de auditoria imutável. Na ocorrência de incidente de segurança que possa acarretar risco ou dano relevante aos titulares, a comunicação à ANPD e aos titulares afetados será efetuada no prazo regulamentar de <strong>3 (três) dias úteis</strong>, nos termos da Resolução CD/ANPD nº 15/2024.</p>
 
 <h3>8. Encarregado pelo Tratamento de Dados Pessoais — DPO Titular e Substituto (Art. 41 e Res. CD/ANPD nº 18/2024)</h3>
 <p>Para dúvidas, exercício de direitos ou solicitação de informações sobre testes de balanceamento (LIA), contate nossos Encarregados:</p>

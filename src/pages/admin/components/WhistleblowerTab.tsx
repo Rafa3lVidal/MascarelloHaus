@@ -22,6 +22,7 @@ import {
   formatDateTimeBR,
   formatFriendlyError,
 } from '../types';
+import { FieldHelp } from './FieldHelp';
 
 interface WhistleblowerTabProps {
   reports: WhistleblowerRecord[];
@@ -42,7 +43,16 @@ export const WhistleblowerTab: React.FC<WhistleblowerTabProps> = ({
   const [selectedReport, setSelectedReport] = useState<WhistleblowerRecord | null>(null);
   const [editStatus, setEditStatus] = useState<WhistleblowerStatus>('new');
   const [publicResponse, setPublicResponse] = useState('');
+  const [internalNotes, setInternalNotes] = useState('');
   const [saving, setSaving] = useState(false);
+
+  const handleOpenAttachment = async (att: { url?: string; path?: string; name?: string }) => {
+    try {
+      await openSecureAttachment(att);
+    } catch (err) {
+      onShowToast('error', formatFriendlyError(err, 'Não foi possível abrir a evidência com segurança.'));
+    }
+  };
 
   useEffect(() => {
     if (!selectedReport) return;
@@ -57,6 +67,7 @@ export const WhistleblowerTab: React.FC<WhistleblowerTabProps> = ({
     setSelectedReport(report);
     setEditStatus(report.status || 'new');
     setPublicResponse(report.public_response || '');
+    setInternalNotes(report.internal_notes || '');
   };
 
   const handleUpdateStatus = async (e: React.FormEvent) => {
@@ -65,9 +76,15 @@ export const WhistleblowerTab: React.FC<WhistleblowerTabProps> = ({
 
     setSaving(true);
     try {
+      const nowIso = new Date().toISOString();
       const { error } = await supabase
         .from('whistleblower_reports')
-        .update({ status: editStatus })
+        .update({
+          status: editStatus,
+          public_response: publicResponse.trim() || null,
+          internal_notes: internalNotes.trim() || null,
+          updated_at: nowIso,
+        })
         .eq('id', selectedReport.id);
 
       if (error) throw error;
@@ -83,7 +100,7 @@ export const WhistleblowerTab: React.FC<WhistleblowerTabProps> = ({
             ? 'A apuração foi concluída pelo Comitê de Ética e Compliance e as medidas cabíveis foram adotadas.'
             : 'Seu relato encontra-se sob análise sigilosa do Comitê de Ética e Compliance.'),
         created_at: selectedReport.created_at,
-        updated_at: new Date().toISOString(),
+        updated_at: nowIso,
       });
 
       await onAudit(
@@ -355,7 +372,7 @@ export const WhistleblowerTab: React.FC<WhistleblowerTabProps> = ({
                       <button
                         key={idx}
                         type="button"
-                        onClick={() => openSecureAttachment(att)}
+                        onClick={() => handleOpenAttachment(att)}
                         className="attachment-chip"
                         style={{ cursor: 'pointer', border: '1px solid #cbd5e1', background: '#ffffff' }}
                       >
@@ -369,7 +386,10 @@ export const WhistleblowerTab: React.FC<WhistleblowerTabProps> = ({
               <div className="treatment-section">
                 <h4>Andamento da Apuração pelo Comitê</h4>
                 <div className="form-group">
-                  <label>Status da Denúncia</label>
+                  <label>
+                    Status da Denúncia
+                    <FieldHelp text="Etapa atual da apuração sigilosa conduzida pelo Comitê de Ética e Compliance." />
+                  </label>
                   <select
                     className="form-control"
                     value={editStatus}
@@ -383,7 +403,24 @@ export const WhistleblowerTab: React.FC<WhistleblowerTabProps> = ({
                 </div>
 
                 <div className="form-group">
-                  <label>Posicionamento / Retorno ao Relatante (Exibido na Consulta Sigilosa de Protocolo)</label>
+                  <label>
+                    Notas Internas de Apuração (Sigiloso — Restrito ao Comitê/DPO)
+                    <FieldHelp text="Registre diligências internas, entrevistas e encaminhamentos. Este texto nunca é exibido na consulta pública de protocolo." />
+                  </label>
+                  <textarea
+                    rows={2}
+                    className="form-control"
+                    value={internalNotes}
+                    onChange={(e) => setInternalNotes(e.target.value)}
+                    placeholder="Anotações internas do Comitê de Ética e Compliance..."
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label>
+                    Posicionamento / Retorno ao Relatante (Exibido na Consulta Sigilosa de Protocolo)
+                    <FieldHelp text="Texto exibido ao denunciante quando ele consultar o andamento utilizando o código de protocolo. Evite citar nomes ou dados que quebrem o sigilo." />
+                  </label>
                   <textarea
                     rows={3}
                     className="form-control"

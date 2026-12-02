@@ -41,6 +41,7 @@ import {
   LegalDocumentsConfig,
   LgpdGovernanceConfig,
 } from '../../lib/lgpdConfig';
+import { APP_VERSION } from '../../config/version';
 import {
   AuditLogRecord,
   CategoryRecord,
@@ -55,6 +56,7 @@ import {
   ROLE_LABELS,
   SiteSettingsState,
   UserProfile,
+  UserRole,
   WhistleblowerRecord,
 } from './types';
 import { OverviewTab } from './components/OverviewTab';
@@ -91,6 +93,39 @@ const DEFAULT_SITE_SETTINGS: SiteSettingsState = {
     'Apoiamos sua empresa em cada etapa com segurança jurídica preventiva, estratégica e contenciosa.',
 };
 
+const INACTIVITY_TIMEOUT_MS = 60 * 60 * 1000; // 60 minutos
+
+const ALLOWED_TABS_BY_ROLE: Record<UserRole, DashboardTab[]> = {
+  admin: [
+    'overview',
+    'posts',
+    'pages',
+    'content',
+    'settings',
+    'lgpd',
+    'cookies',
+    'governance',
+    'legal_docs',
+    'messages',
+    'denuncias',
+    'quizzes',
+    'audit',
+  ],
+  dpo: [
+    'overview',
+    'lgpd',
+    'cookies',
+    'governance',
+    'legal_docs',
+    'denuncias',
+    'quizzes',
+    'messages',
+    'settings',
+    'audit',
+  ],
+  editor: ['overview', 'posts', 'pages', 'content', 'messages', 'settings'],
+};
+
 const TAB_HEADER_INFO: Record<DashboardTab, { title: string; subtitle: string }> = {
   overview: {
     title: 'Visão Geral & Indicadores de Produção',
@@ -98,43 +133,43 @@ const TAB_HEADER_INFO: Record<DashboardTab, { title: string; subtitle: string }>
   },
   posts: {
     title: 'Gestão de Artigos, Cartilhas e E-books',
-    subtitle: 'Publique materiais, envie capas ou PDFs e configure metadados de SEO.',
+    subtitle: 'Publique materiais, envie capas ou PDFs com validação de integridade e configure metadados de SEO.',
   },
   pages: {
     title: 'Gestão de Páginas Institucionais e Áreas de Atuação',
-    subtitle: 'Edite conteúdos, status de publicação e textos das áreas jurídicas.',
+    subtitle: 'Edite conteúdos institucionais, status de publicação e textos das áreas jurídicas.',
   },
   content: {
     title: 'Configurações do Site & Textos da Home',
-    subtitle: 'Configure informações institucionais, canais de contato, redes sociais e chamadas da Home.',
+    subtitle: 'Configure informações institucionais, canais de contato, redes sociais e chamadas da página inicial.',
   },
   settings: {
     title: 'Configurações Gerais, Conta & Sistema',
-    subtitle: 'Gerencie identidade institucional, textos do portal, segurança da conta (2FA), backup e suporte.',
+    subtitle: 'Gerencie identidade institucional, textos do portal, segurança da conta, backup e suporte técnico.',
   },
   lgpd: {
     title: 'Central LGPD — Requisições de Titulares (Art. 18)',
-    subtitle: 'Acompanhe prazos legais de 15 dias, analise anexos e registre o parecer do DPO.',
+    subtitle: 'Acompanhe prazos legais de 15 dias, valide identidades, exporte portabilidade e registre pareceres do DPO.',
   },
   cookies: {
     title: 'Banner de Cookies, Inventário & Consentimentos',
     subtitle: 'Configure o aviso de cookies ao vivo, categorias, tabela de transparência e registros de aceite.',
   },
   governance: {
-    title: 'Governança LGPD, Mapeamento ROPA & Incidentes',
-    subtitle: 'Gerencie operações de tratamento (Art. 37), incidentes (Art. 48) e dados do Encarregado (DPO).',
+    title: 'Governança LGPD, ROPA, Incidentes & Acessos',
+    subtitle: 'Gerencie operações de tratamento (Art. 37), RIPD/LIA, operadores, retenção, incidentes (Art. 48) e responsabilidades.',
   },
   legal_docs: {
-    title: 'Política de Privacidade & Termos de Uso',
-    subtitle: 'Edite, versione e publique os documentos legais exibidos na Central de Proteção de Dados.',
+    title: 'Aviso de Privacidade & Termos de Uso',
+    subtitle: 'Edite, versione e publique com sanitização segura os documentos exibidos na Central de Proteção de Dados.',
   },
   denuncias: {
     title: 'Canal de Denúncias & Ouvidoria Segura',
-    subtitle: 'Triagem e apuração sigilosa de relatos recebidos com acompanhamento de status.',
+    subtitle: 'Triagem e apuração sigilosa de relatos recebidos com retorno seguro via protocolo.',
   },
   quizzes: {
     title: 'Avaliações de Conformidade LGPD de Fornecedores',
-    subtitle: 'Consulte índices de maturidade, evidências anexadas e exporte relatórios.',
+    subtitle: 'Consulte índices de maturidade, evidências anexadas com acesso protegido e exporte relatórios.',
   },
   messages: {
     title: 'Caixa de Entrada — Mensagens de Contato',
@@ -142,7 +177,7 @@ const TAB_HEADER_INFO: Record<DashboardTab, { title: string; subtitle: string }>
   },
   audit: {
     title: 'Auditoria, Consentimentos LGPD & Segurança',
-    subtitle: 'Trilha de auditoria, prova de consentimento de cookies/formulários e verificação em duas etapas.',
+    subtitle: 'Trilha imutável de auditoria, prova de consentimentos e configurações de segurança da conta.',
   },
 };
 
@@ -155,7 +190,7 @@ export const AdminDashboard: React.FC = () => {
 
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [mfaEnabled, setMfaEnabled] = useState(false);
+  const [staffProfiles, setStaffProfiles] = useState<UserProfile[]>([]);
 
   const [posts, setPosts] = useState<PostRecord[]>([]);
   const [categories, setCategories] = useState<CategoryRecord[]>([]);
@@ -228,6 +263,7 @@ export const AdminDashboard: React.FC = () => {
         userId
           ? supabase.from('profiles').select('*').eq('id', userId).maybeSingle()
           : Promise.resolve({ data: null, error: null }),
+        supabase.from('profiles').select('*').order('created_at', { ascending: true }),
       ]);
 
       const restrictedModules: string[] = [];
@@ -279,19 +315,35 @@ export const AdminDashboard: React.FC = () => {
         const home = settingsData.find((s: any) => s.key === 'home_content')?.value_json || {};
         const lgpdCookies = settingsData.find((s: any) => s.key === 'lgpd_cookies')?.value_json;
         const lgpdGovernance = settingsData.find((s: any) => s.key === 'lgpd_governance')?.value_json;
+        const lgpdIncidents = settingsData.find((s: any) => s.key === 'lgpd_incidents')?.value_json;
         const legalDocs = settingsData.find((s: any) => s.key === 'legal_documents_config')?.value_json;
 
         setSiteSettings((prev) => ({ ...prev, ...general, ...home }));
         if (lgpdCookies && typeof lgpdCookies === 'object') {
           setCookieConfig({ ...DEFAULT_COOKIE_BANNER_CONFIG, ...lgpdCookies });
         }
+        const mergedIncidents = Array.isArray(lgpdIncidents?.incidents)
+          ? lgpdIncidents.incidents
+          : Array.isArray(lgpdGovernance?.incidents)
+            ? lgpdGovernance.incidents
+            : DEFAULT_LGPD_GOVERNANCE_CONFIG.incidents;
+
         if (lgpdGovernance && typeof lgpdGovernance === 'object') {
-          setGovernanceConfig({ ...DEFAULT_LGPD_GOVERNANCE_CONFIG, ...lgpdGovernance });
+          setGovernanceConfig({
+            ...DEFAULT_LGPD_GOVERNANCE_CONFIG,
+            ...lgpdGovernance,
+            incidents: mergedIncidents,
+          });
+        } else if (Array.isArray(lgpdIncidents?.incidents)) {
+          setGovernanceConfig((prev) => ({ ...prev, incidents: mergedIncidents }));
         }
         if (legalDocs && typeof legalDocs === 'object') {
           setLegalDocsConfig({
             privacyPolicy: { ...DEFAULT_LEGAL_DOCUMENTS_CONFIG.privacyPolicy, ...(legalDocs.privacyPolicy || {}) },
             termsOfUse: { ...DEFAULT_LEGAL_DOCUMENTS_CONFIG.termsOfUse, ...(legalDocs.termsOfUse || {}) },
+            versionHistory: Array.isArray(legalDocs.versionHistory)
+              ? legalDocs.versionHistory
+              : DEFAULT_LEGAL_DOCUMENTS_CONFIG.versionHistory,
           });
         }
       }
@@ -299,17 +351,26 @@ export const AdminDashboard: React.FC = () => {
       const profileRes = results[11];
       if (profileRes.status === 'fulfilled' && profileRes.value && !profileRes.value.error && profileRes.value.data) {
         const loadedProfile = profileRes.value.data as UserProfile;
-        if (loadedProfile.full_name && /mira\s+taira/i.test(loadedProfile.full_name)) {
-          const correctedName = loadedProfile.full_name.replace(/mira\s+taira/gi, 'Mirataira');
-          loadedProfile.full_name = correctedName;
-          if (userId) {
-            void supabase
-              .from('profiles')
-              .update({ full_name: correctedName, updated_at: new Date().toISOString() })
-              .eq('id', userId);
-          }
+        if (!['admin', 'dpo', 'editor'].includes(loadedProfile.role)) {
+          await supabase.auth.signOut();
+          navigate('/admin?motivo=nao_autorizado');
+          return;
         }
         setProfile(loadedProfile);
+      } else if (userId) {
+        await supabase.auth.signOut();
+        navigate('/admin?motivo=nao_autorizado');
+        return;
+      }
+
+      const allProfilesRes = results[12];
+      if (
+        allProfilesRes.status === 'fulfilled' &&
+        allProfilesRes.value &&
+        !allProfilesRes.value.error &&
+        Array.isArray(allProfilesRes.value.data)
+      ) {
+        setStaffProfiles(allProfilesRes.value.data as UserProfile[]);
       }
 
       if (restrictedModules.length > 0 && restrictedModules.length <= 3) {
@@ -318,13 +379,6 @@ export const AdminDashboard: React.FC = () => {
         );
       }
 
-      try {
-        const { data: mfaData } = await supabase.auth.mfa.listFactors();
-        const hasVerified = Boolean(mfaData?.totp?.some((f) => f.status === 'verified'));
-        setMfaEnabled(hasVerified);
-      } catch {
-        // Ignore MFA check failure
-      }
       setLastSyncedAt(new Date());
     } catch (err: any) {
       console.error('Erro ao carregar dados do painel:', err);
@@ -371,6 +425,37 @@ export const AdminDashboard: React.FC = () => {
     };
   }, [navigate, loadAllData]);
 
+  // Encerramento automático de sessão por inatividade (60 minutos)
+  useEffect(() => {
+    let timeoutId: number;
+    const resetTimer = () => {
+      window.clearTimeout(timeoutId);
+      timeoutId = window.setTimeout(async () => {
+        await supabase.auth.signOut();
+        navigate('/admin?motivo=inatividade');
+      }, INACTIVITY_TIMEOUT_MS);
+    };
+
+    const events: (keyof WindowEventMap)[] = ['mousedown', 'keydown', 'scroll', 'touchstart'];
+    events.forEach((evt) => window.addEventListener(evt, resetTimer, { passive: true }));
+    resetTimer();
+
+    return () => {
+      window.clearTimeout(timeoutId);
+      events.forEach((evt) => window.removeEventListener(evt, resetTimer));
+    };
+  }, [navigate]);
+
+  const activeRole: UserRole = profile?.role || 'editor';
+  const allowedTabs = ALLOWED_TABS_BY_ROLE[activeRole] || ALLOWED_TABS_BY_ROLE.editor;
+  const canAccessTab = useCallback((tab: DashboardTab) => allowedTabs.includes(tab), [allowedTabs]);
+
+  useEffect(() => {
+    if (!loading && !canAccessTab(activeTab)) {
+      setActiveTab('overview');
+    }
+  }, [loading, activeTab, canAccessTab]);
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -390,6 +475,10 @@ export const AdminDashboard: React.FC = () => {
   };
 
   const handleSelectTab = (tab: DashboardTab) => {
+    if (!canAccessTab(tab)) {
+      showToast('error', 'Seu perfil de acesso não possui permissão para este módulo.');
+      return;
+    }
     if (tab === 'content') {
       setSettingsSection('home');
       setActiveTab('settings');
@@ -533,8 +622,7 @@ export const AdminDashboard: React.FC = () => {
                       <small className="sidebar-account-email">{currentUser?.email || 'Equipe Mascârello Haus'}</small>
                       <span className="user-role-pill">
                         <Shield size={10} />
-                        {profile?.role ? ROLE_LABELS[profile.role] || profile.role : 'Staff'}
-                        {mfaEnabled ? ' · 2FA' : ''}
+                        {profile?.role ? ROLE_LABELS[profile.role] || profile.role : 'Equipe'}
                       </span>
                     </span>
                     <ChevronDown size={15} className={`sidebar-account-chevron ${userMenuOpen ? 'open' : ''}`} />
@@ -566,11 +654,13 @@ export const AdminDashboard: React.FC = () => {
                   <Globe size={14} /> Textos da Página Inicial
                 </button>
                 <button type="button" onClick={() => openSettingsSection('account')}>
-                  <KeyRound size={14} /> Minha Conta, Senha & 2FA
+                  <KeyRound size={14} /> Minha Conta & Senha
                 </button>
-                <button type="button" onClick={() => handleSelectTab('governance')}>
-                  <Database size={14} /> Governança LGPD & DPO
-                </button>
+                {canAccessTab('governance') && (
+                  <button type="button" onClick={() => handleSelectTab('governance')}>
+                    <Database size={14} /> Governança LGPD & DPO
+                  </button>
+                )}
                 <button type="button" onClick={() => openSettingsSection('system')}>
                   <Sliders size={14} /> Sistema, Backup & Suporte
                 </button>
@@ -596,143 +686,165 @@ export const AdminDashboard: React.FC = () => {
             </span>
           </button>
 
-          {!sidebarCollapsed && <span className="sidebar-section-label">Conteúdo & Site</span>}
+          {(canAccessTab('posts') || canAccessTab('pages')) && !sidebarCollapsed && (
+            <span className="sidebar-section-label">Conteúdo & Site</span>
+          )}
 
-          <button
-            type="button"
-            className={`sidebar-nav-btn ${activeTab === 'posts' ? 'active' : ''}`}
-            onClick={() => handleSelectTab('posts')}
-            title="Artigos & Publicações"
-          >
-            <span className="sidebar-nav-left">
-              <FileText size={17} />
-              <span className="sidebar-nav-label">Artigos & Publicações</span>
-            </span>
-            {!sidebarCollapsed && <span className="sidebar-count-badge">{posts.length}</span>}
-          </button>
-
-          <button
-            type="button"
-            className={`sidebar-nav-btn ${activeTab === 'pages' ? 'active' : ''}`}
-            onClick={() => handleSelectTab('pages')}
-            title="Páginas & Áreas"
-          >
-            <span className="sidebar-nav-left">
-              <Edit size={17} />
-              <span className="sidebar-nav-label">Páginas & Áreas</span>
-            </span>
-            {!sidebarCollapsed && (
-              <span className="sidebar-count-badge">{pages.length + practiceAreas.length}</span>
-            )}
-          </button>
-
-          {!sidebarCollapsed && <span className="sidebar-section-label">Privacidade & LGPD</span>}
-
-          <button
-            type="button"
-            className={`sidebar-nav-btn ${activeTab === 'lgpd' ? 'active' : ''}`}
-            onClick={() => handleSelectTab('lgpd')}
-            title="Requisições LGPD"
-          >
-            <span className="sidebar-nav-left">
-              <ShieldAlert size={17} />
-              <span className="sidebar-nav-label">Requisições LGPD</span>
-            </span>
-            {!sidebarCollapsed && (
-              <span className={`sidebar-count-badge ${openLgpdCount > 0 ? 'alert' : ''}`}>
-                {openLgpdCount > 0 ? `${openLgpdCount} aberta(s)` : lgpdRequests.length}
+          {canAccessTab('posts') && (
+            <button
+              type="button"
+              className={`sidebar-nav-btn ${activeTab === 'posts' ? 'active' : ''}`}
+              onClick={() => handleSelectTab('posts')}
+              title="Artigos & Publicações"
+            >
+              <span className="sidebar-nav-left">
+                <FileText size={17} />
+                <span className="sidebar-nav-label">Artigos & Publicações</span>
               </span>
-            )}
-          </button>
+              {!sidebarCollapsed && <span className="sidebar-count-badge">{posts.length}</span>}
+            </button>
+          )}
 
-          <button
-            type="button"
-            className={`sidebar-nav-btn ${activeTab === 'cookies' ? 'active' : ''}`}
-            onClick={() => handleSelectTab('cookies')}
-            title="Cookies & Aceites"
-          >
-            <span className="sidebar-nav-left">
-              <Cookie size={17} />
-              <span className="sidebar-nav-label">Cookies & Aceites</span>
-            </span>
-            {!sidebarCollapsed && <span className="sidebar-count-badge">{consentRecords.length}</span>}
-          </button>
+          {canAccessTab('pages') && (
+            <button
+              type="button"
+              className={`sidebar-nav-btn ${activeTab === 'pages' ? 'active' : ''}`}
+              onClick={() => handleSelectTab('pages')}
+              title="Páginas & Áreas"
+            >
+              <span className="sidebar-nav-left">
+                <Edit size={17} />
+                <span className="sidebar-nav-label">Páginas & Áreas</span>
+              </span>
+              {!sidebarCollapsed && (
+                <span className="sidebar-count-badge">{pages.length + practiceAreas.length}</span>
+              )}
+            </button>
+          )}
 
-          <button
-            type="button"
-            className={`sidebar-nav-btn ${activeTab === 'governance' ? 'active' : ''}`}
-            onClick={() => handleSelectTab('governance')}
-            title="Governança & ROPA"
-          >
-            <span className="sidebar-nav-left">
-              <Database size={17} />
-              <span className="sidebar-nav-label">Governança & ROPA</span>
-            </span>
-            {!sidebarCollapsed && (
-              <span className="sidebar-count-badge">{governanceConfig.ropaRecords.length}</span>
-            )}
-          </button>
+          {canAccessTab('lgpd') && !sidebarCollapsed && (
+            <span className="sidebar-section-label">Privacidade & LGPD</span>
+          )}
 
-          <button
-            type="button"
-            className={`sidebar-nav-btn ${activeTab === 'legal_docs' ? 'active' : ''}`}
-            onClick={() => handleSelectTab('legal_docs')}
-            title="Privacidade & Termos"
-          >
-            <span className="sidebar-nav-left">
-              <Scale size={17} />
-              <span className="sidebar-nav-label">Privacidade & Termos</span>
-            </span>
-          </button>
+          {canAccessTab('lgpd') && (
+            <button
+              type="button"
+              className={`sidebar-nav-btn ${activeTab === 'lgpd' ? 'active' : ''}`}
+              onClick={() => handleSelectTab('lgpd')}
+              title="Requisições LGPD"
+            >
+              <span className="sidebar-nav-left">
+                <ShieldAlert size={17} />
+                <span className="sidebar-nav-label">Requisições LGPD</span>
+              </span>
+              {!sidebarCollapsed && (
+                <span className={`sidebar-count-badge ${openLgpdCount > 0 ? 'alert' : ''}`}>
+                  {openLgpdCount > 0 ? `${openLgpdCount} aberta(s)` : lgpdRequests.length}
+                </span>
+              )}
+            </button>
+          )}
+
+          {canAccessTab('cookies') && (
+            <button
+              type="button"
+              className={`sidebar-nav-btn ${activeTab === 'cookies' ? 'active' : ''}`}
+              onClick={() => handleSelectTab('cookies')}
+              title="Cookies & Aceites"
+            >
+              <span className="sidebar-nav-left">
+                <Cookie size={17} />
+                <span className="sidebar-nav-label">Cookies & Aceites</span>
+              </span>
+              {!sidebarCollapsed && <span className="sidebar-count-badge">{consentRecords.length}</span>}
+            </button>
+          )}
+
+          {canAccessTab('governance') && (
+            <button
+              type="button"
+              className={`sidebar-nav-btn ${activeTab === 'governance' ? 'active' : ''}`}
+              onClick={() => handleSelectTab('governance')}
+              title="Governança & ROPA"
+            >
+              <span className="sidebar-nav-left">
+                <Database size={17} />
+                <span className="sidebar-nav-label">Governança & ROPA</span>
+              </span>
+              {!sidebarCollapsed && (
+                <span className="sidebar-count-badge">{governanceConfig.ropaRecords.length}</span>
+              )}
+            </button>
+          )}
+
+          {canAccessTab('legal_docs') && (
+            <button
+              type="button"
+              className={`sidebar-nav-btn ${activeTab === 'legal_docs' ? 'active' : ''}`}
+              onClick={() => handleSelectTab('legal_docs')}
+              title="Privacidade & Termos"
+            >
+              <span className="sidebar-nav-left">
+                <Scale size={17} />
+                <span className="sidebar-nav-label">Privacidade & Termos</span>
+              </span>
+            </button>
+          )}
 
           {!sidebarCollapsed && <span className="sidebar-section-label">Compliance & Atendimento</span>}
 
-          <button
-            type="button"
-            className={`sidebar-nav-btn ${activeTab === 'denuncias' ? 'active' : ''}`}
-            onClick={() => handleSelectTab('denuncias')}
-            title="Canal de Denúncias"
-          >
-            <span className="sidebar-nav-left">
-              <AlertTriangle size={17} />
-              <span className="sidebar-nav-label">Canal de Denúncias</span>
-            </span>
-            {!sidebarCollapsed && (
-              <span className={`sidebar-count-badge ${newDenunciasCount > 0 ? 'alert' : ''}`}>
-                {newDenunciasCount > 0 ? `${newDenunciasCount} nova(s)` : whistleblowers.length}
+          {canAccessTab('denuncias') && (
+            <button
+              type="button"
+              className={`sidebar-nav-btn ${activeTab === 'denuncias' ? 'active' : ''}`}
+              onClick={() => handleSelectTab('denuncias')}
+              title="Canal de Denúncias"
+            >
+              <span className="sidebar-nav-left">
+                <AlertTriangle size={17} />
+                <span className="sidebar-nav-label">Canal de Denúncias</span>
               </span>
-            )}
-          </button>
+              {!sidebarCollapsed && (
+                <span className={`sidebar-count-badge ${newDenunciasCount > 0 ? 'alert' : ''}`}>
+                  {newDenunciasCount > 0 ? `${newDenunciasCount} nova(s)` : whistleblowers.length}
+                </span>
+              )}
+            </button>
+          )}
 
-          <button
-            type="button"
-            className={`sidebar-nav-btn ${activeTab === 'quizzes' ? 'active' : ''}`}
-            onClick={() => handleSelectTab('quizzes')}
-            title="Conformidade Quiz"
-          >
-            <span className="sidebar-nav-left">
-              <ClipboardCheck size={17} />
-              <span className="sidebar-nav-label">Conformidade Quiz</span>
-            </span>
-            {!sidebarCollapsed && <span className="sidebar-count-badge">{quizSubmissions.length}</span>}
-          </button>
-
-          <button
-            type="button"
-            className={`sidebar-nav-btn ${activeTab === 'messages' ? 'active' : ''}`}
-            onClick={() => handleSelectTab('messages')}
-            title="Mensagens"
-          >
-            <span className="sidebar-nav-left">
-              <MessageSquare size={17} />
-              <span className="sidebar-nav-label">Mensagens</span>
-            </span>
-            {!sidebarCollapsed && (
-              <span className={`sidebar-count-badge ${pendingMsgCount > 0 ? 'alert' : ''}`}>
-                {pendingMsgCount > 0 ? `${pendingMsgCount} pendente(s)` : messages.length}
+          {canAccessTab('quizzes') && (
+            <button
+              type="button"
+              className={`sidebar-nav-btn ${activeTab === 'quizzes' ? 'active' : ''}`}
+              onClick={() => handleSelectTab('quizzes')}
+              title="Conformidade Quiz"
+            >
+              <span className="sidebar-nav-left">
+                <ClipboardCheck size={17} />
+                <span className="sidebar-nav-label">Conformidade Quiz</span>
               </span>
-            )}
-          </button>
+              {!sidebarCollapsed && <span className="sidebar-count-badge">{quizSubmissions.length}</span>}
+            </button>
+          )}
+
+          {canAccessTab('messages') && (
+            <button
+              type="button"
+              className={`sidebar-nav-btn ${activeTab === 'messages' ? 'active' : ''}`}
+              onClick={() => handleSelectTab('messages')}
+              title="Mensagens"
+            >
+              <span className="sidebar-nav-left">
+                <MessageSquare size={17} />
+                <span className="sidebar-nav-label">Mensagens</span>
+              </span>
+              {!sidebarCollapsed && (
+                <span className={`sidebar-count-badge ${pendingMsgCount > 0 ? 'alert' : ''}`}>
+                  {pendingMsgCount > 0 ? `${pendingMsgCount} pendente(s)` : messages.length}
+                </span>
+              )}
+            </button>
+          )}
 
           {!sidebarCollapsed && <span className="sidebar-section-label">Sistema & Configurações</span>}
 
@@ -748,17 +860,19 @@ export const AdminDashboard: React.FC = () => {
             </span>
           </button>
 
-          <button
-            type="button"
-            className={`sidebar-nav-btn ${activeTab === 'audit' ? 'active' : ''}`}
-            onClick={() => handleSelectTab('audit')}
-            title="Auditoria & Segurança"
-          >
-            <span className="sidebar-nav-left">
-              <Clock size={17} />
-              <span className="sidebar-nav-label">Auditoria & Segurança</span>
-            </span>
-          </button>
+          {canAccessTab('audit') && (
+            <button
+              type="button"
+              className={`sidebar-nav-btn ${activeTab === 'audit' ? 'active' : ''}`}
+              onClick={() => handleSelectTab('audit')}
+              title="Auditoria & Segurança"
+            >
+              <span className="sidebar-nav-left">
+                <Clock size={17} />
+                <span className="sidebar-nav-label">Auditoria & Segurança</span>
+              </span>
+            </button>
+          )}
         </nav>
 
         <div className="sidebar-footer">
@@ -771,7 +885,8 @@ export const AdminDashboard: React.FC = () => {
               Desenvolvido por{' '}
               <a href="https://www.apexcode.dev.br/" target="_blank" rel="noopener noreferrer">
                 ApexCode
-              </a>
+              </a>{' '}
+              · v{APP_VERSION}
             </div>
           )}
         </div>
@@ -850,7 +965,7 @@ export const AdminDashboard: React.FC = () => {
                 messages={messages}
                 quizSubmissions={quizSubmissions}
                 consentRecords={consentRecords}
-                mfaEnabled={mfaEnabled}
+                auditLogsCount={auditLogs.length}
                 cookieConfig={cookieConfig}
                 governanceConfig={governanceConfig}
                 legalDocsConfig={legalDocsConfig}
@@ -859,7 +974,7 @@ export const AdminDashboard: React.FC = () => {
               />
             )}
 
-            {activeTab === 'posts' && (
+            {activeTab === 'posts' && canAccessTab('posts') && (
               <PostsTab
                 posts={posts}
                 categories={categories}
@@ -870,7 +985,7 @@ export const AdminDashboard: React.FC = () => {
               />
             )}
 
-            {activeTab === 'pages' && (
+            {activeTab === 'pages' && canAccessTab('pages') && (
               <PagesAndAreasTab
                 pages={pages}
                 practiceAreas={practiceAreas}
@@ -886,7 +1001,6 @@ export const AdminDashboard: React.FC = () => {
                 siteSettings={siteSettings}
                 profile={profile}
                 userEmail={currentUser?.email || ''}
-                mfaEnabled={mfaEnabled}
                 currentUserId={currentUser?.id}
                 onChange={setSiteSettings}
                 onNavigateTab={handleSelectTab}
@@ -896,13 +1010,14 @@ export const AdminDashboard: React.FC = () => {
               />
             )}
 
-            {activeTab === 'lgpd' && (
+            {activeTab === 'lgpd' && canAccessTab('lgpd') && (
               <LgpdRequestsTab
                 requests={lgpdRequests}
                 messages={messages}
                 quizSubmissions={quizSubmissions}
                 whistleblowers={whistleblowers}
                 consentRecords={consentRecords}
+                governanceConfig={governanceConfig}
                 currentUserId={currentUser?.id}
                 onShowToast={showToast}
                 onRefresh={() => loadAllData(currentUser?.id, true)}
@@ -910,22 +1025,26 @@ export const AdminDashboard: React.FC = () => {
               />
             )}
 
-            {activeTab === 'cookies' && (
+            {activeTab === 'cookies' && canAccessTab('cookies') && (
               <CookiesAndConsentTab
                 config={cookieConfig}
                 consentRecords={consentRecords}
                 currentUserId={currentUser?.id}
                 onChange={setCookieConfig}
                 onShowToast={showToast}
+                onRefresh={() => loadAllData(currentUser?.id, true)}
                 onAudit={logAdminAction}
               />
             )}
 
-            {activeTab === 'governance' && (
+            {activeTab === 'governance' && canAccessTab('governance') && (
               <GovernanceAndRopaTab
                 config={governanceConfig}
                 messages={messages}
+                quizSubmissions={quizSubmissions}
                 consentRecords={consentRecords}
+                staffProfiles={staffProfiles}
+                currentUserRole={activeRole}
                 currentUserId={currentUser?.id}
                 onChange={setGovernanceConfig}
                 onShowToast={showToast}
@@ -934,7 +1053,7 @@ export const AdminDashboard: React.FC = () => {
               />
             )}
 
-            {activeTab === 'legal_docs' && (
+            {activeTab === 'legal_docs' && canAccessTab('legal_docs') && (
               <LegalDocumentsTab
                 config={legalDocsConfig}
                 currentUserId={currentUser?.id}
@@ -945,7 +1064,7 @@ export const AdminDashboard: React.FC = () => {
               />
             )}
 
-            {activeTab === 'denuncias' && (
+            {activeTab === 'denuncias' && canAccessTab('denuncias') && (
               <WhistleblowerTab
                 reports={whistleblowers}
                 onShowToast={showToast}
@@ -954,9 +1073,11 @@ export const AdminDashboard: React.FC = () => {
               />
             )}
 
-            {activeTab === 'quizzes' && <QuizzesTab submissions={quizSubmissions} />}
+            {activeTab === 'quizzes' && canAccessTab('quizzes') && (
+              <QuizzesTab submissions={quizSubmissions} onShowToast={showToast} />
+            )}
 
-            {activeTab === 'messages' && (
+            {activeTab === 'messages' && canAccessTab('messages') && (
               <MessagesTab
                 messages={messages}
                 onShowToast={showToast}
@@ -965,7 +1086,7 @@ export const AdminDashboard: React.FC = () => {
               />
             )}
 
-            {activeTab === 'audit' && (
+            {activeTab === 'audit' && canAccessTab('audit') && (
               <AuditAndSecurityTab
                 auditLogs={auditLogs}
                 consentRecords={consentRecords}
@@ -1006,7 +1127,7 @@ export const AdminDashboard: React.FC = () => {
             <div className="cmd-palette-results">
               {(() => {
                 const q = cmdQuery.trim().toLowerCase();
-                const moduleItems: { label: string; category: string; tab: DashboardTab }[] = [
+                const allModuleItems: { label: string; category: string; tab: DashboardTab }[] = [
                   { label: 'Visão Geral & Maturidade LGPD', category: 'Módulo', tab: 'overview' },
                   { label: 'Requisições de Titulares (Art. 18)', category: 'LGPD', tab: 'lgpd' },
                   { label: 'Banner de Cookies & Consentimentos', category: 'LGPD', tab: 'cookies' },
@@ -1019,8 +1140,9 @@ export const AdminDashboard: React.FC = () => {
                   { label: 'Configurações Gerais, Conta & Sistema', category: 'Sistema', tab: 'settings' },
                   { label: 'Textos da Home & Identidade', category: 'Conteúdo', tab: 'content' },
                   { label: 'Mensagens de Contato', category: 'Atendimento', tab: 'messages' },
-                  { label: 'Auditoria & Segurança (2FA)', category: 'Sistema', tab: 'audit' },
+                  { label: 'Auditoria & Segurança', category: 'Sistema', tab: 'audit' },
                 ];
+                const moduleItems = allModuleItems.filter((m) => canAccessTab(m.tab));
 
                 const matchedModules = moduleItems.filter(
                   (m) => !q || m.label.toLowerCase().includes(q) || m.category.toLowerCase().includes(q)

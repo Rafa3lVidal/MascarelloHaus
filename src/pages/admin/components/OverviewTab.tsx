@@ -42,7 +42,7 @@ interface OverviewTabProps {
   messages: ContactMessageRecord[];
   quizSubmissions: QuizSubmissionRecord[];
   consentRecords: ConsentRecord[];
-  mfaEnabled: boolean;
+  auditLogsCount: number;
   cookieConfig: CookieBannerConfig;
   governanceConfig: LgpdGovernanceConfig;
   legalDocsConfig: LegalDocumentsConfig;
@@ -57,7 +57,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
   messages,
   quizSubmissions,
   consentRecords,
-  mfaEnabled,
+  auditLogsCount,
   cookieConfig,
   governanceConfig,
   legalDocsConfig,
@@ -95,14 +95,18 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
   const openIncidents = governanceConfig.incidents.filter((i) => i.status !== 'encerrado').length;
   const ripdCount = (governanceConfig.ripdRecords || []).length;
   const processorsCount = (governanceConfig.processors || []).length;
+  const hasValidSubDpo = Boolean(
+    (governanceConfig.substituteDpoName || '').trim() &&
+      !(governanceConfig.substituteDpoName || '').includes('[PREENCHER')
+  );
   const lgpdChecks = [
     { label: 'Banner de Cookies (Art. 8º)', ok: cookieConfig.enabled && cookieConfig.cookiesTable.length > 0, tab: 'cookies' as DashboardTab },
-    { label: 'DPO Titular & Substituto (Res. 18/2024)', ok: Boolean(governanceConfig.dpoName.trim() && governanceConfig.dpoEmail.trim() && (governanceConfig.substituteDpoName || '').trim()), tab: 'governance' as DashboardTab },
+    { label: 'DPO Titular & Substituto (Res. 18/2024)', ok: Boolean(governanceConfig.dpoName.trim() && governanceConfig.dpoEmail.trim() && hasValidSubDpo), tab: 'governance' as DashboardTab },
     { label: 'ROPA & RIPD (Arts. 37 e 38)', ok: governanceConfig.ropaRecords.length > 0 && ripdCount > 0, tab: 'governance' as DashboardTab },
     { label: 'Operadores & Transf. Int. (Art. 33)', ok: processorsCount > 0, tab: 'governance' as DashboardTab },
     { label: 'Privacidade & Termos Versionados', ok: Boolean(legalDocsConfig.privacyPolicy.version && legalDocsConfig.termsOfUse.version), tab: 'legal_docs' as DashboardTab },
     { label: 'Incidentes Art. 48 (Res. 15/2024)', ok: openIncidents === 0, tab: 'governance' as DashboardTab },
-    { label: 'Segurança 2FA (Art. 46)', ok: mfaEnabled, tab: 'audit' as DashboardTab },
+    { label: 'Trilha de Auditoria & RBAC (Art. 46)', ok: auditLogsCount > 0, tab: 'audit' as DashboardTab },
   ];
   const maturityScore = Math.round((lgpdChecks.filter((c) => c.ok).length / lgpdChecks.length) * 100);
 

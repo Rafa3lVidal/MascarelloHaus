@@ -17,6 +17,8 @@ import {
   Lock,
 } from 'lucide-react';
 import { supabase } from '../../../lib/supabase';
+import { LgpdGovernanceConfig } from '../../../lib/lgpdConfig';
+import { LEGAL_CONFIG } from '../../../config/legal';
 import {
   openSecureAttachment,
   syncPublicProtocolIndex,
@@ -37,6 +39,7 @@ import {
   formatFriendlyError,
 } from '../types';
 import { FieldHelp } from './FieldHelp';
+import { ConfirmModal } from './ConfirmModal';
 
 interface LgpdRequestsTabProps {
   requests: LgpdRequestRecord[];
@@ -44,6 +47,7 @@ interface LgpdRequestsTabProps {
   quizSubmissions?: QuizSubmissionRecord[];
   whistleblowers?: WhistleblowerRecord[];
   consentRecords?: ConsentRecord[];
+  governanceConfig?: LgpdGovernanceConfig;
   currentUserId?: string;
   onShowToast: (type: 'success' | 'error', message: string) => void;
   onRefresh: () => Promise<void>;
@@ -56,6 +60,7 @@ export const LgpdRequestsTab: React.FC<LgpdRequestsTabProps> = ({
   quizSubmissions = [],
   whistleblowers = [],
   consentRecords = [],
+  governanceConfig,
   currentUserId,
   onShowToast,
   onRefresh,
@@ -66,6 +71,18 @@ export const LgpdRequestsTab: React.FC<LgpdRequestsTabProps> = ({
   const [selectedReq, setSelectedReq] = useState<LgpdRequestRecord | null>(null);
   const [saving, setSaving] = useState(false);
   const [anonymizing, setAnonymizing] = useState(false);
+  const [confirmAnonymizeOpen, setConfirmAnonymizeOpen] = useState(false);
+
+  const dpoName = governanceConfig?.dpoName || LEGAL_CONFIG.dpo.titular.name;
+  const dpoEmail = governanceConfig?.dpoEmail || LEGAL_CONFIG.dpo.titular.email;
+
+  const handleOpenAttachment = async (att: { url?: string; path?: string; name?: string }) => {
+    try {
+      await openSecureAttachment(att);
+    } catch (err) {
+      onShowToast('error', formatFriendlyError(err, 'Não foi possível abrir o anexo com segurança.'));
+    }
+  };
 
   const [editForm, setEditForm] = useState<{
     status: LgpdStatus;
@@ -145,18 +162,18 @@ export const LgpdRequestsTab: React.FC<LgpdRequestsTabProps> = ({
     const today = new Date().toLocaleDateString('pt-BR');
 
     const templates: Record<string, string> = {
-      acesso: `Prezado(a) ${titular},\n\nEm atenção à sua requisição de protocolo ${proto}, e após a devida validação de legitimidade (Art. 46 da Lei nº 13.709/2018), confirmamos a existência de ${totalDiscoveredRecords} registro(s) vinculado(s) aos seus dados em nossos sistemas institucionais.\n\nFinalidades e Bases Legais: Atendimento de solicitações institucionais e cumprimento de obrigação legal/regulatória (Art. 7º, I, II e V da LGPD), sem compartilhamento comercial com terceiros.\n\nO pacote completo de acesso encontra-se à sua disposição pelo canal de retorno selecionado.\n\nVideira/SC, ${today}.\nMirataira Haus — Encarregada de Proteção de Dados (DPO) | Mascârello Haus Advocacia`,
-      portabilidade: `Prezado(a) ${titular},\n\nEm cumprimento ao Art. 18, V e Art. 19, § 3º da Lei nº 13.709/2018 (LGPD), disponibilizamos o arquivo estruturado e interoperável (formato JSON/CSV) contendo a integralidade dos dados pessoais fornecidos por V.Sa., referente ao protocolo ${proto}.\n\nVideira/SC, ${today}.\nMirataira Haus — Encarregada de Proteção de Dados (DPO)`,
-      eliminacao: `Prezado(a) ${titular},\n\nInformamos que, em atendimento ao protocolo ${proto} (Art. 18, IV e VI da LGPD), procedemos à eliminação/anonimização dos seus dados pessoais nas bases de atendimento e comunicação deste portal, mantendo-se exclusivamente o registro criptografado desta requisição para fins de comprovação de cumprimento de obrigação legal perante a ANPD (Art. 16, I da LGPD).\n\nVideira/SC, ${today}.\nMirataira Haus — Encarregada de Proteção de Dados (DPO)`,
-      correcao: `Prezado(a) ${titular},\n\nEm resposta ao protocolo ${proto} (Art. 18, III da LGPD), confirmamos que os seus dados cadastrais foram devidamente retificados e atualizados em nossos registros.\n\nVideira/SC, ${today}.\nMirataira Haus — Encarregada de Proteção de Dados (DPO)`,
-      revogacao: `Prezado(a) ${titular},\n\nEm atenção ao protocolo ${proto} (Art. 8º, § 5º e Art. 18, IX da LGPD), registramos a revogação expressa do seu consentimento a partir desta data (${today}), cessando imediatamente os tratamentos baseados exclusivamente nesta hipótese legal.\n\nMirataira Haus — Encarregada de Proteção de Dados (DPO)`,
-      oposicao: `Prezado(a) ${titular},\n\nRecebemos sua manifestação de oposição (Art. 18, § 2º da LGPD — protocolo ${proto}). Após análise técnica e jurídica da base legal aplicável, adotamos as providências cabíveis para cessação de comunicações não essenciais e registro da sua preferência.\n\nVideira/SC, ${today}.\nMirataira Haus — Encarregada de Proteção de Dados (DPO)`,
-      revisao_automatizada: `Prezado(a) ${titular},\n\nEm cumprimento ao Art. 20 da Lei nº 13.709/2018 (protocolo ${proto}), realizamos a revisão humana integral dos critérios de pontuação/avaliação automatizada. Esclarecemos que os pesos atribuídos baseiam-se exclusivamente em parâmetros objetivos de governança e segurança da informação, sem qualquer viés discriminatório (Art. 6º, IX).\n\nVideira/SC, ${today}.\nMirataira Haus — Encarregada de Proteção de Dados (DPO)`,
+      acesso: `Prezado(a) ${titular},\n\nEm atenção à sua requisição de protocolo ${proto}, e após a devida validação de legitimidade (Art. 46 da Lei nº 13.709/2018), confirmamos a existência de ${totalDiscoveredRecords} registro(s) vinculado(s) aos seus dados em nossos sistemas institucionais.\n\nFinalidades e Bases Legais: Atendimento de solicitações institucionais e cumprimento de obrigação legal/regulatória (Art. 7º, I, II e V da LGPD), sem compartilhamento comercial com terceiros.\n\nO pacote completo de acesso encontra-se à sua disposição pelo canal de retorno selecionado.\n\n${LEGAL_CONFIG.company.cityState}, ${today}.\n${dpoName} — Encarregada de Proteção de Dados (DPO) | ${LEGAL_CONFIG.company.tradeName}`,
+      portabilidade: `Prezado(a) ${titular},\n\nEm cumprimento ao Art. 18, V e Art. 19, § 3º da Lei nº 13.709/2018 (LGPD), disponibilizamos o arquivo estruturado e interoperável (formato JSON) contendo a integralidade dos dados pessoais fornecidos por V.Sa., referente ao protocolo ${proto}.\n\n${LEGAL_CONFIG.company.cityState}, ${today}.\n${dpoName} — Encarregada de Proteção de Dados (DPO)`,
+      eliminacao: `Prezado(a) ${titular},\n\nInformamos que, em atendimento ao protocolo ${proto} (Art. 18, IV e VI da LGPD), procedemos à eliminação/anonimização dos seus dados pessoais nas bases de atendimento e comunicação deste portal, mantendo-se exclusivamente o registro desta requisição para fins de comprovação de cumprimento de obrigação legal perante a ANPD (Art. 16, I da LGPD).\n\n${LEGAL_CONFIG.company.cityState}, ${today}.\n${dpoName} — Encarregada de Proteção de Dados (DPO)`,
+      correcao: `Prezado(a) ${titular},\n\nEm resposta ao protocolo ${proto} (Art. 18, III da LGPD), confirmamos que os seus dados cadastrais foram devidamente retificados e atualizados em nossos registros.\n\n${LEGAL_CONFIG.company.cityState}, ${today}.\n${dpoName} — Encarregada de Proteção de Dados (DPO)`,
+      revogacao: `Prezado(a) ${titular},\n\nEm atenção ao protocolo ${proto} (Art. 8º, § 5º e Art. 18, IX da LGPD), registramos a revogação expressa do seu consentimento a partir desta data (${today}), cessando imediatamente os tratamentos baseados exclusivamente nesta hipótese legal.\n\n${dpoName} — Encarregada de Proteção de Dados (DPO)`,
+      oposicao: `Prezado(a) ${titular},\n\nRecebemos sua manifestação de oposição (Art. 18, § 2º da LGPD — protocolo ${proto}). Após análise técnica e jurídica da base legal aplicável, adotamos as providências cabíveis para cessação de comunicações não essenciais e registro da sua preferência.\n\n${LEGAL_CONFIG.company.cityState}, ${today}.\n${dpoName} — Encarregada de Proteção de Dados (DPO)`,
+      revisao_automatizada: `Prezado(a) ${titular},\n\nEm cumprimento ao Art. 20 da Lei nº 13.709/2018 (protocolo ${proto}), realizamos a revisão humana integral dos critérios de pontuação/avaliação automatizada. Esclarecemos que os pesos atribuídos baseiam-se exclusivamente em parâmetros objetivos de governança e segurança da informação, sem qualquer viés discriminatório (Art. 6º, IX).\n\n${LEGAL_CONFIG.company.cityState}, ${today}.\n${dpoName} — Encarregada de Proteção de Dados (DPO)`,
     };
 
     const draft =
       templates[selectedReq.request_type] ||
-      `Prezado(a) ${titular},\n\nEm atenção à requisição de protocolo ${proto}, informamos que sua solicitação foi analisada e integralmente atendida pela Encarregada de Proteção de Dados (DPO), nos termos dos Arts. 18 e 19 da Lei nº 13.709/2018.\n\nVideira/SC, ${today}.\nMirataira Haus — Encarregada de Proteção de Dados (DPO)`;
+      `Prezado(a) ${titular},\n\nEm atenção à requisição de protocolo ${proto}, informamos que sua solicitação foi analisada e integralmente atendida pela Encarregada de Proteção de Dados (DPO), nos termos dos Arts. 18 e 19 da Lei nº 13.709/2018.\n\n${LEGAL_CONFIG.company.cityState}, ${today}.\n${dpoName} — Encarregada de Proteção de Dados (DPO)`;
 
     setEditForm((prev) => ({
       ...prev,
@@ -173,8 +190,9 @@ export const LgpdRequestsTab: React.FC<LgpdRequestsTabProps> = ({
     const pkg = {
       schema: 'LGPD-DataPortability-v1.0',
       controller: {
-        name: 'Mascârello Haus Advocacia e Consultoria',
-        dpo: 'Mirataira Haus (privacidade@mascarellohaus.adv.br)',
+        name: LEGAL_CONFIG.company.legalName,
+        cnpj: LEGAL_CONFIG.company.cnpj,
+        dpo: `${dpoName} (${dpoEmail})`,
         legalBasisReference: 'Lei Federal nº 13.709/2018 — Art. 18, II e V; Art. 19, § 3º',
       },
       generatedAt: new Date().toISOString(),
@@ -237,18 +255,12 @@ export const LgpdRequestsTab: React.FC<LgpdRequestsTabProps> = ({
   };
 
   // Anonymize / Eliminate Subject Data across tables (Art. 16 & Art. 18, IV and VI)
-  const handleAnonymizeSubjectData = async () => {
+  const executeAnonymizeSubjectData = async () => {
     if (!selectedReq) return;
-    const subjectLabel = selectedReq.data_subject_name || selectedReq.requester_name;
-    const confirmed = window.confirm(
-      `ATENÇÃO (Art. 18, IV e VI LGPD): Deseja anonimizar irreversivelmente os dados pessoais de "${subjectLabel}" encontrados em Mensagens de Contato (${subjectDiscovery.messages.length}) e Registros de Consentimento (${subjectDiscovery.consents.length})?\n\nO protocolo oficial da Central LGPD será preservado apenas para comprovação regulatória perante a ANPD (Art. 16, I).`
-    );
-    if (!confirmed) return;
-
     setAnonymizing(true);
     try {
       for (const msg of subjectDiscovery.messages) {
-        await supabase
+        const { error: msgErr } = await supabase
           .from('contact_messages')
           .update({
             name: '[ANONIMIZADO ART. 18 LGPD]',
@@ -258,26 +270,41 @@ export const LgpdRequestsTab: React.FC<LgpdRequestsTabProps> = ({
             attachments_json: [],
           })
           .eq('id', msg.id);
+        if (msgErr) throw msgErr;
+      }
+
+      for (const quiz of subjectDiscovery.quizzes) {
+        const { error: quizErr } = await supabase
+          .from('quiz_submissions')
+          .update({
+            contact_name: '[ANONIMIZADO ART. 18 LGPD]',
+            contact_email: 'anonimizado@lgpd.local',
+          })
+          .eq('id', quiz.id);
+        if (quizErr) throw quizErr;
       }
 
       for (const consent of subjectDiscovery.consents) {
-        await supabase
+        const { error: cErr } = await supabase
           .from('consent_records')
           .update({
             user_identifier: 'anonimizado_art18',
             granted: false,
           })
           .eq('id', consent.id);
+        if (cErr) throw cErr;
       }
 
       await onAudit('ANONYMIZE_SUBJECT', 'data_subject_requests', selectedReq.protocol, null, {
         messagesAnonymized: subjectDiscovery.messages.length,
+        quizzesAnonymized: subjectDiscovery.quizzes.length,
         consentsAnonymized: subjectDiscovery.consents.length,
       });
 
+      setConfirmAnonymizeOpen(false);
       onShowToast(
         'success',
-        `Anonimização concluída (${subjectDiscovery.messages.length} mensagem(ns) e ${subjectDiscovery.consents.length} consentimento(s) anonimizados).`
+        `Anonimização concluída (${subjectDiscovery.messages.length} mensagem(ns), ${subjectDiscovery.quizzes.length} avaliação(ões) e ${subjectDiscovery.consents.length} consentimento(s)).`
       );
       await onRefresh();
     } catch (err: any) {
@@ -299,6 +326,7 @@ export const LgpdRequestsTab: React.FC<LgpdRequestsTabProps> = ({
 
       const updates: Record<string, any> = {
         status: editForm.status,
+        identity_verified: editForm.identity_verified,
         internal_notes: editForm.internal_notes.trim() || null,
         resolution_details: editForm.resolution_details.trim() || null,
         assigned_to: currentUserId || selectedReq.assigned_to || null,
@@ -586,7 +614,7 @@ export const LgpdRequestsTab: React.FC<LgpdRequestsTabProps> = ({
                       <button
                         key={idx}
                         type="button"
-                        onClick={() => openSecureAttachment(att)}
+                        onClick={() => handleOpenAttachment(att)}
                         className="attachment-chip"
                         style={{ cursor: 'pointer', border: '1px solid #cbd5e1', background: '#ffffff' }}
                       >
@@ -646,9 +674,14 @@ export const LgpdRequestsTab: React.FC<LgpdRequestsTabProps> = ({
                   <button
                     type="button"
                     className="btn-outline-danger"
-                    disabled={anonymizing || (subjectDiscovery.messages.length === 0 && subjectDiscovery.consents.length === 0)}
-                    onClick={handleAnonymizeSubjectData}
-                    title="Anonimiza os dados pessoais do titular nas tabelas de contato e consentimento (Art. 18, IV e VI)"
+                    disabled={
+                      anonymizing ||
+                      (subjectDiscovery.messages.length === 0 &&
+                        subjectDiscovery.quizzes.length === 0 &&
+                        subjectDiscovery.consents.length === 0)
+                    }
+                    onClick={() => setConfirmAnonymizeOpen(true)}
+                    title="Anonimiza os dados pessoais do titular nas tabelas de contato, avaliações e consentimento (Art. 18, IV e VI)"
                   >
                     <Trash2 size={14} /> {anonymizing ? 'Anonimizando...' : 'Anonimizar Dados Vinculados (Art. 18, IV/VI)'}
                   </button>
@@ -739,6 +772,16 @@ export const LgpdRequestsTab: React.FC<LgpdRequestsTabProps> = ({
           </div>
         </div>
       )}
+      <ConfirmModal
+        open={confirmAnonymizeOpen}
+        title="Confirmar Anonimização Irreversível (Art. 18, IV e VI)"
+        message={`Deseja anonimizar irreversivelmente os dados pessoais de "${selectedReq?.data_subject_name || selectedReq?.requester_name || ''}" encontrados em Mensagens de Contato (${subjectDiscovery.messages.length}), Avaliações de Conformidade (${subjectDiscovery.quizzes.length}) e Registros de Consentimento (${subjectDiscovery.consents.length})? O protocolo da Central LGPD será preservado apenas para comprovação perante a ANPD (Art. 16, I).`}
+        confirmLabel="Anonimizar Dados"
+        variant="danger"
+        busy={anonymizing}
+        onConfirm={executeAnonymizeSubjectData}
+        onCancel={() => setConfirmAnonymizeOpen(false)}
+      />
     </div>
   );
 };

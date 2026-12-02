@@ -12,8 +12,10 @@ import {
   List,
   Pilcrow,
   History,
+  X,
 } from 'lucide-react';
 import { supabase } from '../../../lib/supabase';
+import { sanitizeRichHtml } from '../../../lib/htmlSanitizer';
 import {
   DEFAULT_LEGAL_DOCUMENTS_CONFIG,
   DEFAULT_PRIVACY_TEMPLATE_HTML,
@@ -46,6 +48,7 @@ export const LegalDocumentsTab: React.FC<LegalDocumentsTabProps> = ({
   const [saving, setSaving] = useState(false);
   const [viewMode, setViewMode] = useState<'edit' | 'split' | 'preview'>('split');
   const [changelogNote, setChangelogNote] = useState('');
+  const [previewVersion, setPreviewVersion] = useState<LegalDocVersionItem | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   const activeDocKey = docKey === 'history' ? 'privacyPolicy' : docKey;
@@ -89,6 +92,8 @@ export const LegalDocumentsTab: React.FC<LegalDocumentsTabProps> = ({
     e.preventDefault();
     setSaving(true);
     try {
+      const sanitizedHtml = sanitizeRichHtml(effectiveHtml);
+
       const newVersionRecord: LegalDocVersionItem = {
         id: `ver-${activeDocKey}-${activeDoc.version}-${Date.now()}`,
         docType: activeDocKey,
@@ -100,7 +105,7 @@ export const LegalDocumentsTab: React.FC<LegalDocumentsTabProps> = ({
           `Publicação/atualização da versão ${activeDoc.version} (${
             activeDocKey === 'privacyPolicy' ? 'Aviso de Privacidade' : 'Termos de Uso'
           }).`,
-        customHtml: effectiveHtml,
+        customHtml: sanitizedHtml,
       };
 
       const filteredHistory = historyList.filter(
@@ -108,6 +113,10 @@ export const LegalDocumentsTab: React.FC<LegalDocumentsTabProps> = ({
       );
       const nextConfig: LegalDocumentsConfig = {
         ...config,
+        [activeDocKey]: {
+          ...activeDoc,
+          customHtml: sanitizedHtml,
+        },
         versionHistory: [newVersionRecord, ...filteredHistory].slice(0, 50),
       };
 
@@ -137,7 +146,7 @@ export const LegalDocumentsTab: React.FC<LegalDocumentsTabProps> = ({
           await supabase.from('legal_document_versions').insert({
             document_id: docRow.id,
             version_label: activeDoc.version,
-            content_html: effectiveHtml,
+            content_html: sanitizedHtml,
             effective_date: activeDoc.updatedAt || new Date().toISOString().slice(0, 10),
             is_current: true,
             created_by: currentUserId || null,
@@ -187,7 +196,7 @@ export const LegalDocumentsTab: React.FC<LegalDocumentsTabProps> = ({
 
   const publicUrl =
     activeDocKey === 'privacyPolicy'
-      ? '/central-de-protecao-de-dados/?aba=privacidade'
+      ? '/central-de-protecao-de-dados/?aba=aviso'
       : '/central-de-protecao-de-dados/?aba=termos';
 
   return (
@@ -286,14 +295,24 @@ export const LegalDocumentsTab: React.FC<LegalDocumentsTabProps> = ({
                       <div className="table-subtext">{ver.changelog}</div>
                     </td>
                     <td>
-                      <button
-                        type="button"
-                        className="btn-outline-admin"
-                        style={{ padding: '5px 10px', fontSize: '0.78rem' }}
-                        onClick={() => handleRestoreVersion(ver)}
-                      >
-                        <RotateCcw size={13} /> Carregar no Editor
-                      </button>
+                      <div className="action-buttons-cell">
+                        <button
+                          type="button"
+                          className="table-action-btn view"
+                          title="Visualizar conteúdo desta versão"
+                          onClick={() => setPreviewVersion(ver)}
+                        >
+                          <Eye size={14} />
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-outline-admin"
+                          style={{ padding: '5px 10px', fontSize: '0.78rem' }}
+                          onClick={() => handleRestoreVersion(ver)}
+                        >
+                          <RotateCcw size={13} /> Carregar no Editor
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -455,7 +474,7 @@ export const LegalDocumentsTab: React.FC<LegalDocumentsTabProps> = ({
                       </p>
                       <div
                         className="legal-preview-body"
-                        dangerouslySetInnerHTML={{ __html: effectiveHtml }}
+                        dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(effectiveHtml) }}
                       />
                     </div>
                   )}
@@ -469,6 +488,72 @@ export const LegalDocumentsTab: React.FC<LegalDocumentsTabProps> = ({
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {previewVersion && (
+        <div
+          className="admin-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setPreviewVersion(null)}
+        >
+          <div className="admin-modal-card admin-modal-lg" onClick={(e) => e.stopPropagation()}>
+            <div className="admin-modal-header">
+              <div>
+                <span className="modal-protocol-badge">
+                  <History size={13} /> Versão v{previewVersion.version} · {previewVersion.updatedAt}
+                </span>
+                <h3>
+                  {previewVersion.docType === 'privacyPolicy'
+                    ? 'Aviso de Privacidade — Versão Histórica'
+                    : 'Termos de Uso — Versão Histórica'}
+                </h3>
+              </div>
+              <button
+                type="button"
+                className="modal-close-btn"
+                onClick={() => setPreviewVersion(null)}
+                aria-label="Fechar"
+              >
+                <X size={20} />
+              </button>
+            </div>
+            <div className="admin-modal-form">
+              <p className="table-subtext" style={{ marginBottom: '14px' }}>
+                <strong>Publicado por:</strong> {previewVersion.publishedBy || 'DPO'} ·{' '}
+                <strong>Resumo:</strong> {previewVersion.changelog}
+              </p>
+              <div
+                className="legal-doc-preview-card"
+                style={{ maxHeight: '55vh', overflowY: 'auto' }}
+              >
+                <div
+                  className="legal-preview-body"
+                  dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(previewVersion.customHtml) }}
+                />
+              </div>
+              <div className="admin-modal-actions">
+                <button
+                  type="button"
+                  className="btn-outline-admin"
+                  onClick={() => {
+                    handleRestoreVersion(previewVersion);
+                    setPreviewVersion(null);
+                  }}
+                >
+                  <RotateCcw size={14} /> Carregar no Editor
+                </button>
+                <button
+                  type="button"
+                  className="btn-cancel"
+                  onClick={() => setPreviewVersion(null)}
+                >
+                  Fechar
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </div>

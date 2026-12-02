@@ -15,10 +15,9 @@ import {
   Database,
   Scale,
   ArrowRight,
-  CheckCircle2,
-  AlertCircle,
 } from 'lucide-react';
 import { supabase } from '../../../lib/supabase';
+import { APP_VERSION } from '../../../config/version';
 import {
   DashboardTab,
   ROLE_LABELS,
@@ -35,7 +34,6 @@ interface SettingsTabProps {
   siteSettings: SiteSettingsState;
   profile: UserProfile | null;
   userEmail: string;
-  mfaEnabled: boolean;
   currentUserId?: string;
   onChange: (next: SiteSettingsState) => void;
   onNavigateTab: (tab: DashboardTab) => void;
@@ -49,7 +47,6 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   siteSettings,
   profile,
   userEmail,
-  mfaEnabled,
   currentUserId,
   onChange,
   onNavigateTab,
@@ -166,8 +163,12 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
 
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (newPassword.length < 8) {
-      onShowToast('error', 'A nova senha deve conter pelo menos 8 caracteres.');
+    if (newPassword.length < 10) {
+      onShowToast('error', 'A nova senha deve conter pelo menos 10 caracteres.');
+      return;
+    }
+    if (!/[A-Z]/.test(newPassword) || !/[a-z]/.test(newPassword) || !/\d/.test(newPassword)) {
+      onShowToast('error', 'A senha deve combinar letras maiúsculas, minúsculas e ao menos um número.');
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -213,7 +214,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     { key: 'general', label: 'Geral & Contato', desc: 'Identidade, endereço e canais', icon: Building2 },
     { key: 'home', label: 'Textos da Home', desc: 'Banner e chamadas principais', icon: Globe },
     { key: 'social', label: 'Redes Sociais', desc: 'Instagram, LinkedIn, YouTube', icon: Share2 },
-    { key: 'account', label: 'Conta & Segurança', desc: 'Perfil, senha e 2FA', icon: KeyRound },
+    { key: 'account', label: 'Conta & Segurança', desc: 'Perfil de acesso e senha', icon: KeyRound },
     { key: 'system', label: 'Sistema & Suporte', desc: 'Atalhos LGPD, backup e ApexCode', icon: Sliders },
   ];
 
@@ -349,7 +350,10 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                 </p>
 
                 <div className="form-group">
-                  <label>Frase de Destaque / Título Principal do Banner</label>
+                  <label>
+                    Frase de Destaque / Título Principal do Banner
+                    <FieldHelp text="Manchete exibida em destaque no topo da página inicial (Home). Altera imediatamente o texto visto pelos visitantes." example="Direito Empresarial, Civil, Trabalho e Previdenciário" />
+                  </label>
                   <input
                     type="text"
                     className="form-control"
@@ -360,7 +364,10 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                 </div>
 
                 <div className="form-group">
-                  <label>Subtítulo / Descrição do Banner</label>
+                  <label>
+                    Subtítulo / Descrição do Banner
+                    <FieldHelp text="Parágrafo complementar exibido logo abaixo do título principal na página inicial." />
+                  </label>
                   <textarea
                     className="form-control"
                     rows={3}
@@ -372,7 +379,10 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
 
                 <div className="form-grid-2">
                   <div className="form-group">
-                    <label>Título da Seção de Assessoria Empresarial</label>
+                    <label>
+                      Título da Seção de Assessoria Empresarial
+                      <FieldHelp text="Título do bloco explicativo sobre a atuação preventiva e estratégica do escritório." />
+                    </label>
                     <input
                       type="text"
                       className="form-control"
@@ -381,7 +391,10 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                     />
                   </div>
                   <div className="form-group">
-                    <label>Subtítulo da Seção de Assessoria</label>
+                    <label>
+                      Subtítulo da Seção de Assessoria
+                      <FieldHelp text="Texto de apoio exibido abaixo do título da seção de assessoria na Home." />
+                    </label>
                     <input
                       type="text"
                       className="form-control"
@@ -404,7 +417,10 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
 
                 <div className="form-grid-2">
                   <div className="form-group">
-                    <label>Instagram Oficial (URL Completa)</label>
+                    <label>
+                      Instagram Oficial (URL Completa)
+                      <FieldHelp text="Endereço completo (iniciando com https://) do perfil oficial no Instagram." example="https://www.instagram.com/mascarellohausadvocacia" />
+                    </label>
                     <input
                       type="url"
                       className="form-control"
@@ -413,7 +429,10 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                     />
                   </div>
                   <div className="form-group">
-                    <label>LinkedIn Oficial (URL Completa)</label>
+                    <label>
+                      LinkedIn Oficial (URL Completa)
+                      <FieldHelp text="Endereço completo da página institucional do escritório no LinkedIn." example="https://www.linkedin.com/company/mascarello-haus-advocacia/" />
+                    </label>
                     <input
                       type="url"
                       className="form-control"
@@ -422,7 +441,10 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                     />
                   </div>
                   <div className="form-group">
-                    <label>YouTube Oficial (URL Completa)</label>
+                    <label>
+                      YouTube Oficial (URL Completa)
+                      <FieldHelp text="Endereço completo do canal oficial do escritório no YouTube." example="https://www.youtube.com/@mascarellohausadvocacia" />
+                    </label>
                     <input
                       type="url"
                       className="form-control"
@@ -431,7 +453,10 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                     />
                   </div>
                   <div className="form-group">
-                    <label>Facebook Oficial (URL Completa)</label>
+                    <label>
+                      Facebook Oficial (URL Completa)
+                      <FieldHelp text="Endereço completo da página oficial do escritório no Facebook." example="https://www.facebook.com/mascarellohausadvocacia/" />
+                    </label>
                     <input
                       type="url"
                       className="form-control"
@@ -455,7 +480,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
           <div className="settings-form-container" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
             <div className="settings-section">
               <h3 className="settings-section-title">
-                <ShieldCheck size={18} /> Perfil de Acesso & Autenticação Multifator (2FA)
+                <ShieldCheck size={18} /> Perfil de Acesso & Permissões
               </h3>
               <div className="detail-info-grid" style={{ marginBottom: '16px' }}>
                 <div>
@@ -467,32 +492,22 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                   <strong>{profile?.email || userEmail}</strong>
                 </div>
                 <div>
-                  <small>Nível de Permissão</small>
+                  <small>Nível de Permissão (RBAC)</small>
                   <span className="badge-tone info">
-                    {profile?.role ? ROLE_LABELS[profile.role] || profile.role : 'Administrador'}
+                    {profile?.role ? ROLE_LABELS[profile.role] || profile.role : 'Equipe'}
                   </span>
                 </div>
                 <div>
-                  <small>Verificação em Duas Etapas (2FA)</small>
-                  <span className={`badge-tone ${mfaEnabled ? 'success' : 'warning'}`}>
-                    {mfaEnabled ? (
-                      <>
-                        <CheckCircle2 size={12} /> Ativa
-                      </>
-                    ) : (
-                      <>
-                        <AlertCircle size={12} /> Pendente
-                      </>
-                    )}
-                  </span>
+                  <small>Proteção de Sessão</small>
+                  <span className="badge-tone success">Ativa · Expiração por inatividade (60 min)</span>
                 </div>
               </div>
 
               <form onSubmit={handleUpdateProfileName} style={{ display: 'flex', gap: '10px', alignItems: 'flex-end', flexWrap: 'wrap', marginBottom: '16px' }}>
                 <div className="form-group" style={{ flex: '1 1 240px', marginBottom: 0 }}>
                   <label>
-                    Editar Nome do Usuário
-                    <FieldHelp text="Nome exibido no topo do menu lateral e registrado nas ações deste usuário." example="Mirataira" />
+                    Editar Nome de Exibição
+                    <FieldHelp text="Nome exibido no topo do menu lateral e registrado na trilha de auditoria das suas ações." example="Mirataira Helena Mascarello Haus" />
                   </label>
                   <input
                     type="text"
@@ -500,7 +515,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                     required
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    placeholder="Ex: Mirataira"
+                    placeholder="Ex: Mirataira Helena Mascarello Haus"
                   />
                 </div>
                 <button type="submit" className="btn-save-main" disabled={updatingProfile}>
@@ -513,7 +528,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                 className="btn-outline-admin"
                 onClick={() => onNavigateTab('audit')}
               >
-                <KeyRound size={15} /> Gerenciar Aplicativo Autenticador (2FA) & Trilha de Auditoria
+                <ShieldCheck size={15} /> Consultar Trilha de Auditoria & Segurança
                 <ArrowRight size={14} />
               </button>
             </div>
@@ -522,30 +537,41 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
               <h3 className="settings-section-title">
                 <KeyRound size={18} /> Alterar Senha de Acesso
               </h3>
+              <p className="settings-section-desc">
+                Utilize uma senha forte e exclusiva com no mínimo 10 caracteres, combinando letras maiúsculas, minúsculas e números.
+              </p>
               <form onSubmit={handleChangePassword}>
                 <div className="form-grid-2">
                   <div className="form-group">
-                    <label>Nova Senha (mín. 8 caracteres)</label>
+                    <label>
+                      Nova Senha (mín. 10 caracteres)
+                      <FieldHelp text="Recomendamos usar ao menos 10 caracteres com letras maiúsculas, minúsculas, números e símbolos. Evite reutilizar senhas de outros serviços." />
+                    </label>
                     <input
                       type="password"
+                      autoComplete="new-password"
                       className="form-control"
-                      minLength={8}
+                      minLength={10}
                       required
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
-                      placeholder="••••••••"
+                      placeholder="••••••••••"
                     />
                   </div>
                   <div className="form-group">
-                    <label>Confirmar Nova Senha</label>
+                    <label>
+                      Confirmar Nova Senha
+                      <FieldHelp text="Repita exatamente a nova senha informada ao lado para confirmar." />
+                    </label>
                     <input
                       type="password"
+                      autoComplete="new-password"
                       className="form-control"
-                      minLength={8}
+                      minLength={10}
                       required
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
-                      placeholder="••••••••"
+                      placeholder="••••••••••"
                     />
                   </div>
                 </div>
@@ -610,7 +636,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                 <ShieldCheck size={18} /> Suporte Técnico, Desenvolvimento & LGPD — ApexCode
               </h3>
               <p className="settings-section-desc">
-                Plataforma administrativa desenvolvida, mantida e suportada pela <strong>ApexCode</strong> em conformidade com a Lei nº 13.709/2018 (LGPD).
+                Plataforma administrativa (<strong>versão {APP_VERSION}</strong>) desenvolvida, mantida e suportada pela <strong>ApexCode</strong> em conformidade com a Lei nº 13.709/2018 (LGPD).
               </p>
               <div className="apexcode-support-links">
                 <a

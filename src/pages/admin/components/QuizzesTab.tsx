@@ -16,16 +16,26 @@ import {
   exportToCsv,
   formatDateBR,
   formatDateTimeBR,
+  formatFriendlyError,
 } from '../types';
 
 interface QuizzesTabProps {
   submissions: QuizSubmissionRecord[];
+  onShowToast?: (type: 'success' | 'error', message: string) => void;
 }
 
-export const QuizzesTab: React.FC<QuizzesTabProps> = ({ submissions }) => {
+export const QuizzesTab: React.FC<QuizzesTabProps> = ({ submissions, onShowToast }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [scoreFilter, setScoreFilter] = useState<'all' | 'high' | 'medium' | 'low'>('all');
   const [selectedQuiz, setSelectedQuiz] = useState<QuizSubmissionRecord | null>(null);
+
+  const handleOpenAttachment = async (att: { url?: string; path?: string; name?: string }) => {
+    try {
+      await openSecureAttachment(att);
+    } catch (err) {
+      onShowToast?.('error', formatFriendlyError(err, 'Não foi possível abrir a evidência com segurança.'));
+    }
+  };
 
   useEffect(() => {
     if (!selectedQuiz) return;
@@ -173,7 +183,7 @@ export const QuizzesTab: React.FC<QuizzesTabProps> = ({ submissions }) => {
                             <button
                               key={idx}
                               type="button"
-                              onClick={() => openSecureAttachment(att)}
+                              onClick={() => handleOpenAttachment(att)}
                               className="attachment-inline-link"
                               style={{ background: 'none', border: 'none', padding: 0, textAlign: 'left', cursor: 'pointer' }}
                               title={att.name}
@@ -309,7 +319,7 @@ export const QuizzesTab: React.FC<QuizzesTabProps> = ({ submissions }) => {
                         </div>
                         <button
                           type="button"
-                          onClick={() => openSecureAttachment(att)}
+                          onClick={() => handleOpenAttachment(att)}
                           className="btn-outline-admin"
                           style={{ padding: '5px 10px', fontSize: '0.75rem' }}
                         >

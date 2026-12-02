@@ -2,20 +2,19 @@ import React, { useState, useEffect } from 'react';
 import {
   Clock,
   ShieldCheck,
-  KeyRound,
   Search,
   Download,
   Eye,
   X,
   Lock,
-  CheckCircle2,
-  Trash2,
   ExternalLink,
   Mail,
   MessageCircle,
   Info,
+  KeyRound,
 } from 'lucide-react';
 import { supabase } from '../../../lib/supabase';
+import { APP_VERSION } from '../../../config/version';
 import {
   AuditLogRecord,
   ConsentRecord,
@@ -25,7 +24,14 @@ import {
   formatDateTimeBR,
   formatFriendlyError,
 } from '../types';
-import { ConfirmModal } from './ConfirmModal';
+import { FieldHelp } from './FieldHelp';
+
+/**
+ * Feature flag temporária: autenticação de dois fatores (2FA) oculta da interface
+ * até preparação definitiva no ambiente. A estrutura no banco (`profiles.mfa_enabled`)
+ * e a integração nativa do Supabase Auth permanecem preservadas para reativação futura.
+ */
+export const MFA_ADMIN_UI_ENABLED = false;
 
 interface AuditAndSecurityTabProps {
   auditLogs: AuditLogRecord[];
@@ -46,43 +52,13 @@ export const AuditAndSecurityTab: React.FC<AuditAndSecurityTabProps> = ({
 }) => {
   const [subTab, setSubTab] = useState<'audit' | 'consents' | 'security'>('audit');
   const [searchTerm, setSearchTerm] = useState('');
+  const [actionFilter, setActionFilter] = useState<string>('all');
   const [selectedLog, setSelectedLog] = useState<AuditLogRecord | null>(null);
-
-  // MFA state
-  const [mfaFactors, setMfaFactors] = useState<any[]>([]);
-  const [loadingFactors, setLoadingFactors] = useState(false);
-  const [enrolling, setEnrolling] = useState(false);
-  const [enrollData, setEnrollData] = useState<{
-    id: string;
-    qrCode: string;
-    secret: string;
-  } | null>(null);
-  const [verifyCode, setVerifyCode] = useState('');
-  const [verifyingMfa, setVerifyingMfa] = useState(false);
-  const [unenrollTarget, setUnenrollTarget] = useState<any | null>(null);
 
   // Password change state
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [updatingPassword, setUpdatingPassword] = useState(false);
-
-  const loadMfaFactors = async () => {
-    setLoadingFactors(true);
-    try {
-      const { data, error } = await supabase.auth.mfa.listFactors();
-      if (!error && data?.totp) {
-        setMfaFactors(data.totp);
-      }
-    } catch {
-      // Ignore if MFA not enabled on project
-    } finally {
-      setLoadingFactors(false);
-    }
-  };
-
-  useEffect(() => {
-    loadMfaFactors();
-  }, []);
 
   useEffect(() => {
     if (!selectedLog) return;
@@ -93,89 +69,14 @@ export const AuditAndSecurityTab: React.FC<AuditAndSecurityTabProps> = ({
     return () => window.removeEventListener('keydown', onKey);
   }, [selectedLog]);
 
-  const handleStartEnrollMfa = async () => {
-    setEnrolling(true);
-    try {
-      const { data, error } = await supabase.auth.mfa.enroll({
-        factorType: 'totp',
-        friendlyName: `Mascarello Haus (${userEmail})`,
-      });
-      if (error) throw error;
-      if (data?.id && data?.totp) {
-        setEnrollData({
-          id: data.id,
-          qrCode: data.totp.qr_code,
-          secret: data.totp.secret,
-        });
-        setVerifyCode('');
-      }
-    } catch (err: any) {
-      onShowToast('error', formatFriendlyError(err, 'Não foi possível iniciar a configuração da verificação em duas etapas.'));
-    } finally {
-      setEnrolling(false);
-    }
-  };
-
-  const handleVerifyEnrollMfa = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!enrollData || verifyCode.trim().length < 6) {
-      onShowToast('error', 'Informe o código de 6 dígitos do aplicativo autenticador.');
-      return;
-    }
-
-    setVerifyingMfa(true);
-    try {
-      const { error } = await supabase.auth.mfa.challengeAndVerify({
-        factorId: enrollData.id,
-        code: verifyCode.trim(),
-      });
-      if (error) throw error;
-
-      if (profile?.id) {
-        await supabase
-          .from('profiles')
-          .update({ mfa_enabled: true, updated_at: new Date().toISOString() })
-          .eq('id', profile.id);
-      }
-
-      setEnrollData(null);
-      setVerifyCode('');
-      await loadMfaFactors();
-      await onRefresh();
-      onShowToast('success', 'Verificação em Duas Etapas (2FA) ativada com sucesso!');
-    } catch (err: any) {
-      onShowToast('error', formatFriendlyError(err, 'Código inválido. Verifique a hora do dispositivo e tente novamente.'));
-    } finally {
-      setVerifyingMfa(false);
-    }
-  };
-
-  const handleUnenrollMfa = async () => {
-    if (!unenrollTarget) return;
-    try {
-      const { error } = await supabase.auth.mfa.unenroll({ factorId: unenrollTarget.id });
-      if (error) throw error;
-
-      if (profile?.id) {
-        await supabase
-          .from('profiles')
-          .update({ mfa_enabled: false, updated_at: new Date().toISOString() })
-          .eq('id', profile.id);
-      }
-
-      setUnenrollTarget(null);
-      await loadMfaFactors();
-      await onRefresh();
-      onShowToast('success', 'Verificação em duas etapas desativada na conta.');
-    } catch (err: any) {
-      onShowToast('error', formatFriendlyError(err, 'Não foi possível desativar a verificação em duas etapas.'));
-    }
-  };
-
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (newPassword.length < 8) {
-      onShowToast('error', 'A nova senha deve conter pelo menos 8 caracteres.');
+    if (newPassword.length < 10) {
+      onShowToast('error', 'A nova senha deve conter pelo menos 10 caracteres.');
+      return;
+    }
+    if (!/[A-Z]/.test(newPassword) || !/[a-z]/.test(newPassword) || !/\d/.test(newPassword)) {
+      onShowToast('error', 'A senha deve combinar letras maiúsculas, minúsculas e ao menos um número.');
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -189,7 +90,8 @@ export const AuditAndSecurityTab: React.FC<AuditAndSecurityTabProps> = ({
       if (error) throw error;
       setNewPassword('');
       setConfirmPassword('');
-      onShowToast('success', 'Senha alterada com sucesso!');
+      onShowToast('success', 'Senha de acesso atualizada com sucesso!');
+      await onRefresh();
     } catch (err: any) {
       onShowToast('error', formatFriendlyError(err, 'Não foi possível alterar a senha.'));
     } finally {
@@ -197,14 +99,17 @@ export const AuditAndSecurityTab: React.FC<AuditAndSecurityTabProps> = ({
     }
   };
 
+  const uniqueActions = Array.from(new Set(auditLogs.map((l) => l.action))).sort();
+
   const filteredLogs = auditLogs.filter((log) => {
     const q = searchTerm.toLowerCase();
-    return (
+    const matchesSearch =
       log.action.toLowerCase().includes(q) ||
       log.table_name.toLowerCase().includes(q) ||
       log.record_id.toLowerCase().includes(q) ||
-      (log.user_email || '').toLowerCase().includes(q)
-    );
+      (log.user_email || '').toLowerCase().includes(q);
+    const matchesAction = actionFilter === 'all' || log.action === actionFilter;
+    return matchesSearch && matchesAction;
   });
 
   const filteredConsents = consentRecords.filter((c) => {
@@ -215,8 +120,6 @@ export const AuditAndSecurityTab: React.FC<AuditAndSecurityTabProps> = ({
       (c.user_identifier || '').toLowerCase().includes(q)
     );
   });
-
-  const verifiedFactors = mfaFactors.filter((f) => f.status === 'verified');
 
   return (
     <div>
@@ -253,13 +156,29 @@ export const AuditAndSecurityTab: React.FC<AuditAndSecurityTabProps> = ({
                 type="text"
                 placeholder={
                   subTab === 'audit'
-                    ? 'Filtrar por ação, tabela, usuário...'
+                    ? 'Filtrar por ação, tabela, registro ou usuário...'
                     : 'Filtrar por tipo de consentimento ou versão...'
                 }
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
             </div>
+          )}
+
+          {subTab === 'audit' && uniqueActions.length > 0 && (
+            <select
+              className="filter-select"
+              value={actionFilter}
+              onChange={(e) => setActionFilter(e.target.value)}
+              aria-label="Filtrar eventos por tipo de ação"
+            >
+              <option value="all">Todas as Ações ({auditLogs.length})</option>
+              {uniqueActions.map((act) => (
+                <option key={act} value={act}>
+                  {act}
+                </option>
+              ))}
+            </select>
           )}
         </div>
 
@@ -307,7 +226,7 @@ export const AuditAndSecurityTab: React.FC<AuditAndSecurityTabProps> = ({
         <div className="table-responsive">
           {filteredLogs.length === 0 ? (
             <div className="table-empty-cell">
-              Nenhum evento de auditoria registrado ou visível para o seu nível de acesso.
+              Nenhum evento de auditoria registrado ou visível para os filtros aplicados.
             </div>
           ) : (
             <table className="admin-table">
@@ -327,10 +246,12 @@ export const AuditAndSecurityTab: React.FC<AuditAndSecurityTabProps> = ({
                     <td>
                       <span
                         className={`badge-tone ${
-                          log.action === 'DELETE'
+                          log.action === 'DELETE' || log.action === 'RETENTION_PURGE'
                             ? 'danger'
-                            : log.action === 'INSERT'
+                            : log.action === 'INSERT' || log.action === 'LOGIN'
                             ? 'success'
+                            : log.action === 'ANONYMIZE_SUBJECT'
+                            ? 'warning'
                             : 'info'
                         }`}
                       >
@@ -349,7 +270,8 @@ export const AuditAndSecurityTab: React.FC<AuditAndSecurityTabProps> = ({
                           type="button"
                           className="table-action-btn view"
                           onClick={() => setSelectedLog(log)}
-                          title="Visualizar detalhes"
+                          title="Visualizar detalhes da alteração"
+                          aria-label={`Visualizar detalhes do registro de auditoria ${log.id}`}
                         >
                           <Eye size={14} />
                         </button>
@@ -409,7 +331,7 @@ export const AuditAndSecurityTab: React.FC<AuditAndSecurityTabProps> = ({
             <div className="security-card">
               <div className="security-card-header">
                 <Lock size={18} />
-                <h3>Perfil de Acesso & Permissões</h3>
+                <h3>Perfil de Acesso & Controles Ativos</h3>
               </div>
               <div className="detail-info-grid" style={{ marginTop: '12px' }}>
                 <div>
@@ -421,149 +343,76 @@ export const AuditAndSecurityTab: React.FC<AuditAndSecurityTabProps> = ({
                   <strong>{profile?.email || userEmail}</strong>
                 </div>
                 <div>
-                  <small>Perfil de Acesso</small>
+                  <small>Perfil de Acesso (RBAC)</small>
                   <span className="badge-tone info">
-                    {profile?.role ? ROLE_LABELS[profile.role] || profile.role : 'Staff'}
+                    {profile?.role ? ROLE_LABELS[profile.role] || profile.role : 'Equipe'}
                   </span>
                 </div>
                 <div>
-                  <small>Verificação em Duas Etapas (2FA)</small>
-                  <span className={`badge-tone ${verifiedFactors.length > 0 ? 'success' : 'warning'}`}>
-                    {verifiedFactors.length > 0 ? 'Ativo' : 'Desativado'}
-                  </span>
+                  <small>Proteção de Sessão</small>
+                  <span className="badge-tone success">RLS + Timeout 60 min</span>
                 </div>
               </div>
             </div>
 
-            {/* Card 2: Verificação em Duas Etapas */}
-            <div className="security-card">
-              <div className="security-card-header">
-                <KeyRound size={18} />
-                <h3>Verificação em Duas Etapas (2FA)</h3>
-              </div>
-              <p className="settings-section-desc" style={{ marginTop: '8px' }}>
-                Use um aplicativo autenticador (Google Authenticator, Microsoft Authenticator ou 1Password) para proteger o acesso ao painel.
-              </p>
-
-              {loadingFactors ? (
-                <p className="table-subtext">Verificando configurações de segurança...</p>
-              ) : verifiedFactors.length > 0 ? (
-                <div className="mfa-active-box">
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#065f46' }}>
-                    <CheckCircle2 size={18} />
-                    <strong>Verificação em duas etapas ativa nesta conta</strong>
-                  </div>
-                  {verifiedFactors.map((factor) => (
-                    <div key={factor.id} className="mfa-factor-row">
-                      <span>{factor.friendly_name || 'Aplicativo Autenticador'}</span>
-                      <button
-                        type="button"
-                        className="btn-outline-danger"
-                        onClick={() => setUnenrollTarget(factor)}
-                      >
-                        <Trash2 size={13} /> Remover
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              ) : enrollData ? (
-                <form onSubmit={handleVerifyEnrollMfa} className="mfa-enroll-box">
-                  <p style={{ fontSize: '0.85rem', margin: '0 0 12px', color: '#334155' }}>
-                    1. Escaneie o QR Code abaixo no seu aplicativo autenticador ou insira a chave secreta manualmente:
-                  </p>
-                  <div className="mfa-qr-wrap">
-                    <img src={enrollData.qrCode} alt="QR Code de verificação em duas etapas" className="mfa-qr-img" />
-                    <div>
-                      <small style={{ color: '#64748b', display: 'block' }}>Chave Secreta:</small>
-                      <code className="slug-code" style={{ wordBreak: 'break-all' }}>
-                        {enrollData.secret}
-                      </code>
-                    </div>
-                  </div>
-                  <div className="form-group" style={{ marginTop: '14px' }}>
-                    <label>2. Digite o código de 6 dígitos gerado pelo app</label>
-                    <div style={{ display: 'flex', gap: '8px' }}>
-                      <input
-                        type="text"
-                        maxLength={6}
-                        required
-                        className="form-control"
-                        placeholder="000000"
-                        value={verifyCode}
-                        onChange={(e) => setVerifyCode(e.target.value.replace(/\D/g, ''))}
-                      />
-                      <button type="submit" className="btn-save-main" disabled={verifyingMfa}>
-                        {verifyingMfa ? 'Validando...' : 'Ativar 2FA'}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn-cancel"
-                        onClick={() => setEnrollData(null)}
-                      >
-                        Cancelar
-                      </button>
-                    </div>
-                  </div>
-                </form>
-              ) : (
-                <button
-                  type="button"
-                  className="btn-save-main"
-                  disabled={enrolling}
-                  onClick={handleStartEnrollMfa}
-                >
-                  <KeyRound size={15} /> {enrolling ? 'Gerando QR Code...' : 'Ativar Verificação em Duas Etapas'}
-                </button>
-              )}
-            </div>
-
-            {/* Card 3: Alterar Senha */}
+            {/* Card 2: Alterar Senha */}
             <div className="security-card">
               <div className="security-card-header">
                 <ShieldCheck size={18} />
                 <h3>Atualizar Senha de Acesso</h3>
               </div>
-              <form onSubmit={handleChangePassword} style={{ marginTop: '14px' }}>
-                <div className="form-row">
-                  <div className="form-group col-6">
-                    <label>Nova Senha (mín. 8 caracteres)</label>
+              <p className="settings-section-desc" style={{ marginTop: '8px', marginBottom: '12px' }}>
+                Utilize no mínimo 10 caracteres combinando letras maiúsculas, minúsculas e números.
+              </p>
+              <form onSubmit={handleChangePassword}>
+                <div className="form-grid-2">
+                  <div className="form-group">
+                    <label>
+                      Nova Senha (mín. 10 caracteres)
+                      <FieldHelp text="Mínimo de 10 caracteres com letras maiúsculas, minúsculas e números." />
+                    </label>
                     <input
                       type="password"
+                      autoComplete="new-password"
                       className="form-control"
-                      minLength={8}
+                      minLength={10}
                       required
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
-                      placeholder="••••••••"
+                      placeholder="••••••••••"
                     />
                   </div>
-                  <div className="form-group col-6">
-                    <label>Confirmar Nova Senha</label>
+                  <div className="form-group">
+                    <label>
+                      Confirmar Nova Senha
+                      <FieldHelp text="Repita exatamente a nova senha para validação." />
+                    </label>
                     <input
                       type="password"
+                      autoComplete="new-password"
                       className="form-control"
-                      minLength={8}
+                      minLength={10}
                       required
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
-                      placeholder="••••••••"
+                      placeholder="••••••••••"
                     />
                   </div>
                 </div>
-                <button type="submit" className="btn-outline-admin" disabled={updatingPassword}>
+                <button type="submit" className="btn-save-main" disabled={updatingPassword}>
                   {updatingPassword ? 'Atualizando...' : 'Alterar Senha'}
                 </button>
               </form>
             </div>
 
-            {/* Card 4: Sobre, Suporte Técnico & LGPD (ApexCode) */}
-            <div className="security-card">
+            {/* Card 3: Sobre, Suporte Técnico & LGPD (ApexCode) */}
+            <div className="security-card" style={{ gridColumn: '1 / -1' }}>
               <div className="security-card-header">
                 <Info size={18} />
                 <h3>Sobre o Sistema, Suporte & Privacidade (LGPD)</h3>
               </div>
               <p className="settings-section-desc" style={{ marginTop: '8px', marginBottom: '12px' }}>
-                Plataforma administrativa desenvolvida, hospedada e mantida pela <strong>ApexCode</strong> em conformidade com a Lei Geral de Proteção de Dados (Lei nº 13.709/2018 — LGPD).
+                Plataforma administrativa (<strong>versão {APP_VERSION}</strong>) desenvolvida, hospedada e mantida pela <strong>ApexCode</strong> em conformidade com a Lei Geral de Proteção de Dados (Lei nº 13.709/2018 — LGPD).
               </p>
               <div className="apexcode-support-links">
                 <a
@@ -600,7 +449,7 @@ export const AuditAndSecurityTab: React.FC<AuditAndSecurityTabProps> = ({
           <div className="admin-modal-card" onClick={(e) => e.stopPropagation()}>
             <div className="admin-modal-header">
               <h3>Detalhes do Registro de Auditoria #{selectedLog.id}</h3>
-              <button type="button" className="modal-close-btn" onClick={() => setSelectedLog(null)}>
+              <button type="button" className="modal-close-btn" onClick={() => setSelectedLog(null)} aria-label="Fechar">
                 <X size={20} />
               </button>
             </div>
@@ -647,15 +496,6 @@ export const AuditAndSecurityTab: React.FC<AuditAndSecurityTabProps> = ({
           </div>
         </div>
       )}
-
-      <ConfirmModal
-        open={Boolean(unenrollTarget)}
-        title="Desativar Verificação em Duas Etapas"
-        message="Tem certeza que deseja desativar a verificação em duas etapas da sua conta? No próximo acesso será solicitada apenas sua senha."
-        confirmLabel="Desativar 2FA"
-        onConfirm={handleUnenrollMfa}
-        onCancel={() => setUnenrollTarget(null)}
-      />
     </div>
   );
 };
