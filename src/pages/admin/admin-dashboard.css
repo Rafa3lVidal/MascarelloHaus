@@ -2924,6 +2924,176 @@
   }
 }
 
+/* =====================================================
+   Page Guide Banner & Subtab Helper Strip (Usabilidade)
+   ===================================================== */
+.page-guide-banner {
+  background: linear-gradient(135deg, #f8fafc 0%, #f1f6f5 100%);
+  border: 1px solid #cbd5e1;
+  border-left: 4px solid var(--color-primary);
+  border-radius: 12px;
+  padding: 16px 20px;
+  margin-bottom: 18px;
+  box-shadow: 0 2px 10px rgba(7, 33, 30, 0.04);
+}
+
+.page-guide-banner.is-collapsed {
+  padding: 12px 18px;
+}
+
+.page-guide-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.page-guide-title-wrap {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  flex: 1;
+  min-width: 220px;
+}
+
+.page-guide-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: rgba(13, 55, 50, 0.1);
+  color: var(--color-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.page-guide-title-wrap h3 {
+  margin: 0 0 3px;
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--color-primary);
+}
+
+.page-guide-title-wrap p {
+  margin: 0;
+  font-size: 0.84rem;
+  color: #475569;
+  line-height: 1.5;
+}
+
+.page-guide-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.page-guide-toggle-btn:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  background: #f8fafc;
+}
+
+.page-guide-body {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+.page-guide-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 10px;
+}
+
+.page-guide-item {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+  padding: 11px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.page-guide-item strong {
+  font-size: 0.82rem;
+  color: #0f172a;
+}
+
+.page-guide-item span {
+  font-size: 0.78rem;
+  color: #475569;
+  line-height: 1.48;
+}
+
+.page-guide-tip {
+  margin-top: 12px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: rgba(203, 171, 122, 0.16);
+  border: 1px solid rgba(203, 171, 122, 0.4);
+  color: #0d3732;
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.page-guide-tip svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: #9a7438;
+}
+
+.subtab-helper-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 12px 16px;
+  margin: 0 22px 16px;
+  border-radius: 9px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  font-size: 0.82rem;
+  color: #475569;
+  line-height: 1.5;
+}
+
+.subtab-helper-strip strong {
+  color: var(--color-primary);
+  font-size: 0.84rem;
+}
+
+@media (max-width: 768px) {
+  .page-guide-banner {
+    padding: 14px 14px;
+  }
+
+  .page-guide-toggle-btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .subtab-helper-strip {
+    margin: 0 12px 12px;
+    padding: 10px 12px;
+  }
+}
+
 /* Print Rules for Compliance Reports */
 @media print {
   .admin-sidebar,

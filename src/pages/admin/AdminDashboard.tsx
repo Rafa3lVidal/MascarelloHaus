@@ -71,6 +71,8 @@ import { AuditAndSecurityTab } from './components/AuditAndSecurityTab';
 import { CookiesAndConsentTab } from './components/CookiesAndConsentTab';
 import { GovernanceAndRopaTab } from './components/GovernanceAndRopaTab';
 import { LegalDocumentsTab } from './components/LegalDocumentsTab';
+import { PageGuideBanner } from './components/PageGuideBanner';
+import { PAGE_GUIDES } from './pageGuides';
 import './admin-dashboard.css';
 
 const DEFAULT_SITE_SETTINGS: SiteSettingsState = {
@@ -521,6 +523,7 @@ export const AdminDashboard: React.FC = () => {
   const pendingMsgCount = messages.filter((m) => (m.status || 'pendente') === 'pendente').length;
 
   const headerInfo = TAB_HEADER_INFO[activeTab];
+  const activeGuide = PAGE_GUIDES[activeTab];
 
   return (
     <div className="admin-dashboard-layout">
@@ -946,6 +949,16 @@ export const AdminDashboard: React.FC = () => {
             <AlertCircle size={16} />
             <span>{partialNotice}</span>
           </div>
+        )}
+
+        {!loading && activeGuide && (
+          <PageGuideBanner
+            pageKey={activeTab}
+            title={activeGuide.title}
+            summary={activeGuide.summary}
+            items={activeGuide.items}
+            tip={activeGuide.tip}
+          />
         )}
 
         {loading ? (

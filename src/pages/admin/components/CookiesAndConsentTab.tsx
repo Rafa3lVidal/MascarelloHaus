@@ -244,6 +244,33 @@ export const CookiesAndConsentTab: React.FC<CookiesAndConsentTabProps> = ({
         )}
       </div>
 
+      <div className="subtab-helper-strip">
+        {subTab === 'banner' && (
+          <>
+            <strong>Banner &amp; Categorias:</strong>
+            <span>
+              Edite os textos do aviso de cookies que aparece na primeira visita ao site e confira o resultado ao vivo na caixa escura abaixo.
+            </span>
+          </>
+        )}
+        {subTab === 'inventory' && (
+          <>
+            <strong>Inventário de Cookies:</strong>
+            <span>
+              Lista transparente exibida aos visitantes explicando cada cookie ou dado salvo no navegador, sua finalidade e quanto tempo dura.
+            </span>
+          </>
+        )}
+        {subTab === 'logs' && (
+          <>
+            <strong>Prova de Consentimentos:</strong>
+            <span>
+              Histórico real das escolhas feitas pelos visitantes. Você pode filtrar por status, baixar em planilha (CSV) ou clicar em "Revogar" se um titular solicitar.
+            </span>
+          </>
+        )}
+      </div>
+
       {subTab === 'banner' && (
         <div className="settings-form-container">
           <form onSubmit={handleSaveBannerForm}>

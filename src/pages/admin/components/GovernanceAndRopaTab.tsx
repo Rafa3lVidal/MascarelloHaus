@@ -72,6 +72,40 @@ const INCIDENT_STATUS_META: Record<SecurityIncidentItem['status'], { label: stri
   encerrado: { label: 'Encerrado', tone: 'success' },
 };
 
+const SUBTAB_EXPLANATIONS: Record<
+  'ropa' | 'ripd_lia' | 'processors' | 'retention' | 'incidents' | 'dpo' | 'access',
+  { title: string; text: string }
+> = {
+  ropa: {
+    title: 'O que é o ROPA (Inventário de Dados)?',
+    text: 'É a lista oficial de todas as atividades do escritório que coletam ou usam dados pessoais (como atendimento, formulários e denúncias). Use "Nova Atividade" para adicionar ou clique no lápis para atualizar uma linha.',
+  },
+  ripd_lia: {
+    title: 'O que são RIPD e LIA?',
+    text: 'O RIPD avalia riscos em processos mais sensíveis (como o Canal de Denúncias). O LIA registra a justificativa quando o escritório trata dados por "legítimo interesse" (como proteção contra spam).',
+  },
+  processors: {
+    title: 'O que são Operadores & Transferência Internacional?',
+    text: 'Empresas de tecnologia ou parceiros que processam dados em nome do escritório (como banco de dados, hospedagem e suporte). Aqui você controla contratos (DPA) e se os servidores ficam fora do Brasil.',
+  },
+  retention: {
+    title: 'O que é Retenção & Descarte Seguro?',
+    text: 'Define por quantos meses os dados de formulários e logs ficam guardados. Quando o prazo vence, o botão "Executar Anonimização / Expurgo" limpa automaticamente os registros vencidos.',
+  },
+  incidents: {
+    title: 'Quando usar Incidentes de Segurança?',
+    text: 'Registre aqui caso aconteça algum vazamento, acesso indevido ou envio acidental de dados pessoais. O sistema ajuda a controlar o prazo de 3 dias úteis da ANPD e gera a minuta oficial de comunicado.',
+  },
+  dpo: {
+    title: 'Para que serve DPO Titular & Substituto?',
+    text: 'Define o nome, e-mail, telefone e horário de atendimento da Encarregada de Dados e do Substituto. Essas informações aparecem automaticamente na Central de Proteção de Dados do site público.',
+  },
+  access: {
+    title: 'Para que serve Acessos & Responsabilidades?',
+    text: 'Mostra todos os usuários com login no painel e o que cada função pode acessar (Administrador, DPO ou Editor). Apenas Administradores podem alterar o nível de acesso de um usuário.',
+  },
+};
+
 const TRANSFER_MECHANISM_LABELS: Record<DataProcessorItem['transferMechanism'], string> = {
   nacional: 'Tratamento Nacional (Brasil)',
   clausulas_padrao_anpd: 'Cláusulas-Padrão Contratuais (Res. ANPD nº 19/2024)',
@@ -757,6 +791,12 @@ export const GovernanceAndRopaTab: React.FC<GovernanceAndRopaTabProps> = ({
             </button>
           </div>
         )}
+      </div>
+
+      {/* Explicação simples da subaba selecionada */}
+      <div className="subtab-helper-strip">
+        <strong>{SUBTAB_EXPLANATIONS[subTab].title}</strong>
+        <span>{SUBTAB_EXPLANATIONS[subTab].text}</span>
       </div>
 
       {/* SUBTAB 1: ROPA (Art. 37) */}

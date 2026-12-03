@@ -7,6 +7,13 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 
 ---
 
+## [2.0.1] - 2026-12-03
+### Usabilidade & Experiência no Painel Administrativo
+- Adicionado componente recolhível **Guia Rápido ("Como funciona esta tela?")** (`PageGuideBanner.tsx`) no topo de todas as 13 telas do painel administrativo, explicando em português simples e objetivo o papel de cada página, opção e botão — com memória por tela no navegador (`localStorage`).
+- Adicionadas faixas explicativas contextuais em cada subaba de **Governança & ROPA** (ROPA, RIPD/LIA, Operadores, Retenção, Incidentes, DPO e Acessos) e **Cookies & Aceites** (Banner, Inventário e Consentimentos).
+
+---
+
 ## [2.0.0] - 2026-12-02
 ### Segurança & Banco de Dados (Hardening de Produção)
 - **Nova migração versionada** `supabase/migrations/20261202000000_admin_security_and_governance_hardening.sql`:
