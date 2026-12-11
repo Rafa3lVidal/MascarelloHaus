@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ExternalLink, Shield, AlertTriangle } from 'lucide-react';
 import { LEGAL_CONFIG } from '../config/legal';
 import { APP_VERSION } from '../config/version';
+import { InstagramIcon, YouTubeIcon, FacebookIcon, WhatsAppIcon } from './SocialIcons';
 
 export const Footer: React.FC = () => {
   return (
@@ -35,7 +36,7 @@ export const Footer: React.FC = () => {
 
           {/* Coluna 2: Links Úteis */}
           <div className="footer-col">
-            <h5 className="footer-col-title">Links úteis</h5>
+            <h2 className="footer-col-title">Links úteis</h2>
             <ul className="footer-nav-list">
               <li>
                 <a href="https://personaldatasafe.com.br/" target="_blank" rel="noopener noreferrer">
@@ -67,7 +68,7 @@ export const Footer: React.FC = () => {
 
           {/* Coluna 3: Institucional & Redes Sociais */}
           <div className="footer-col">
-            <h5 className="footer-col-title">Navegação & Redes</h5>
+            <h2 className="footer-col-title">Navegação & Redes</h2>
             <ul className="footer-nav-list">
               <li><Link to="/quem-somos/">O escritório</Link></li>
               <li><Link to="/areas-de-atuacao/">Áreas de Atuação</Link></li>
@@ -84,16 +85,16 @@ export const Footer: React.FC = () => {
 
             <div className="footer-social-bar">
               <a href="https://www.instagram.com/mascarellohausadvocacia" target="_blank" rel="noopener noreferrer" aria-label="Instagram da Mascârello Haus">
-                <i className="fa-brands fa-instagram" aria-hidden="true"></i>
+                <InstagramIcon size={18} />
               </a>
               <a href="https://www.youtube.com/@mascarellohausadvocacia" target="_blank" rel="noopener noreferrer" aria-label="Canal no YouTube da Mascârello Haus">
-                <i className="fa-brands fa-youtube" aria-hidden="true"></i>
+                <YouTubeIcon size={18} />
               </a>
               <a href="https://www.facebook.com/mascarellohausadvocacia/" target="_blank" rel="noopener noreferrer" aria-label="Facebook da Mascârello Haus">
-                <i className="fa-brands fa-facebook" aria-hidden="true"></i>
+                <FacebookIcon size={18} />
               </a>
-              <a href="https://wa.me/554988220982" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp da Mascârello Haus">
-                <i className="fa-brands fa-whatsapp" aria-hidden="true"></i>
+              <a href={LEGAL_CONFIG.contacts.whatsappUrl} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp da Mascârello Haus">
+                <WhatsAppIcon size={18} />
               </a>
             </div>
           </div>
@@ -253,8 +254,8 @@ export const Footer: React.FC = () => {
           margin-top: 25px;
         }
         .footer-social-bar a {
-          width: 40px;
-          height: 40px;
+          width: 44px;
+          height: 44px;
           border-radius: 50%;
           background: rgba(255, 255, 255, 0.1);
           color: #ffffff;
