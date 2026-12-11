@@ -45,3 +45,6 @@ Thumbs.db
 
 # Scratch scripts
 scratch/
+
+# Supabase local temp
+supabase/.temp/
