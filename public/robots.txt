@@ -17,6 +17,25 @@ Disallow: /admin/
 User-agent: DuckDuckBot
 Allow: /
 Disallow: /admin
+Disallow: /admin/
+Disallow: /dashboard
+
+# 1.1 Pré-visualização de Links em Redes Sociais e Mensageiros
+User-agent: WhatsApp
+Allow: /
+Disallow: /admin
+
+User-agent: facebookexternalhit
+Allow: /
+Disallow: /admin
+
+User-agent: Twitterbot
+Allow: /
+Disallow: /admin
+
+User-agent: LinkedInBot
+Allow: /
+Disallow: /admin
 
 # 2. Bloqueio Total de Bots de Treinamento de IA, LLMs e Scrapers
 User-agent: GPTBot

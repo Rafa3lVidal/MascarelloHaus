@@ -49,6 +49,9 @@ import {
   sanitizeText,
   generateProtocol,
   getAnonymousIpHash,
+  checkFormDeduplication,
+  recordFormDeduplication,
+  translateUserFriendlyError,
   checkClientRateLimit,
   recordClientSubmission,
   validateSecurityState,
@@ -386,6 +389,15 @@ export const CentralProtecaoDados: React.FC = () => {
       return;
     }
 
+    const dedupKey = `${cleanContact}|${formData.requestType}|${cleanDescription}`;
+    if (checkFormDeduplication('lgpd_central', dedupKey).duplicate) {
+      setErrorMessage(
+        'Esta solicitação já foi protocolada há poucos instantes. Consulte seu protocolo ou aguarde alguns minutos.'
+      );
+      setStatus('error');
+      return;
+    }
+
     setStatus('submitting');
 
     try {
@@ -433,6 +445,7 @@ export const CentralProtecaoDados: React.FC = () => {
         LEGAL_CONFIG.documents.privacyNotice.version
       );
       recordClientSubmission('lgpd_central');
+      recordFormDeduplication('lgpd_central', dedupKey);
 
       saveLocalProtocolReceipt({
         protocol: generatedProtocol,
@@ -463,12 +476,13 @@ export const CentralProtecaoDados: React.FC = () => {
       });
       setAttachments([]);
       setSecurity(createInitialSecurityState());
-    } catch (err: any) {
-      console.error('Erro ao registrar requisição LGPD:', err);
+    } catch (err: unknown) {
       setStatus('error');
       setErrorMessage(
-        err?.message ||
+        translateUserFriendlyError(
+          err,
           'Não foi possível registrar sua solicitação no momento. Você também pode contatar diretamente nossa Encarregada pelo e-mail privacidade@mascarellohaus.adv.br.'
+        )
       );
     }
   };

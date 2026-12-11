@@ -28,6 +28,9 @@ import {
   sanitizeText,
   sanitizeEmail,
   generateProtocol,
+  checkFormDeduplication,
+  recordFormDeduplication,
+  translateUserFriendlyError,
   getAnonymousIpHash,
   checkClientRateLimit,
   recordClientSubmission,
@@ -316,6 +319,14 @@ export const QuestionarioConformidade: React.FC = () => {
       return;
     }
 
+    const dedupKey = `${formData.cnpj}|${cleanEmail}|${cleanCompany}`;
+    if (checkFormDeduplication('questionario_conformidade', dedupKey).duplicate) {
+      setErrorMsg(
+        'Esta avaliação já foi enviada há poucos instantes. Guarde o protocolo gerado ou aguarde alguns minutos antes de reenviar.'
+      );
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
@@ -374,15 +385,20 @@ export const QuestionarioConformidade: React.FC = () => {
         LEGAL_CONFIG.documents.privacyNotice.version
       );
       recordClientSubmission('questionario_conformidade');
+      recordFormDeduplication('questionario_conformidade', dedupKey);
       clearFormDraft('questionario_conformidade_v2');
 
       setSubmittedAttachments(allAttachmentsList);
       setProtocol(generatedProtocol);
       setScore(finalScore);
       setSecurity(createInitialSecurityState());
-    } catch (err: any) {
-      console.error('Erro ao enviar questionário:', err);
-      setErrorMsg(err?.message || 'Erro ao salvar questionário. Por favor, tente novamente.');
+    } catch (err: unknown) {
+      setErrorMsg(
+        translateUserFriendlyError(
+          err,
+          'Não foi possível enviar o questionário no momento. Tente novamente em instantes.'
+        )
+      );
     } finally {
       setIsSubmitting(false);
     }

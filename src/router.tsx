@@ -7,6 +7,7 @@ import { AreaIndividual } from './pages/AreaIndividual';
 import { ArtigosEPublicacoes } from './pages/ArtigosEPublicacoes';
 import { PostIndividual } from './pages/PostIndividual';
 import { Contato } from './pages/Contato';
+import { StatusPage } from './pages/StatusPage';
 
 const CentralProtecaoDados = lazy(() =>
   import('./pages/CentralProtecaoDados').then((m) => ({ default: m.CentralProtecaoDados }))
@@ -118,9 +119,17 @@ export const AppRoutes: React.FC = () => {
         <Route path="/dashboard" element={<Navigate to="/admin/dashboard" replace />} />
         <Route path="/dashboard/" element={<Navigate to="/admin/dashboard" replace />} />
 
+        {/* Páginas de Erro Amigáveis */}
+        <Route path="/403" element={<StatusPage code={403} />} />
+        <Route path="/429" element={<StatusPage code={429} />} />
+        <Route path="/500" element={<StatusPage code={500} />} />
+
         {/* Rota Dinâmica para Artigos ou Páginas por Slug */}
         <Route path="/:slug" element={<PostIndividual />} />
         <Route path="/:slug/" element={<PostIndividual />} />
+
+        {/* Fallback 404 para qualquer rota não mapeada */}
+        <Route path="*" element={<StatusPage code={404} />} />
       </Routes>
     </Suspense>
   );

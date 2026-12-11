@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { fetchPostBySlug } from '../lib/postsService';
 import { useParams, useLocation, Link } from 'react-router-dom';
 import { SEO } from '../components/SEO';
+import { StatusPage } from './StatusPage';
 import { POSTS_DATA, Post } from '../data/postsData';
 import { Calendar, Tag, ArrowLeft, Download, ExternalLink, MessageCircle, FileText, Share2, Check } from 'lucide-react';
 
@@ -25,17 +26,7 @@ export const PostIndividual: React.FC = () => {
   }, [currentSlug]);
 
   if (!post) {
-    return (
-      <div className="container" style={{ padding: '120px 20px', textAlign: 'center' }}>
-        <h2>Publicação não encontrada</h2>
-        <p style={{ marginTop: '12px', color: 'var(--color-text-muted)' }}>
-          A publicação ou artigo solicitado não foi localizado em nossa base de dados.
-        </p>
-        <Link to="/artigos-e-publicacoes/" className="btn btn-primary" style={{ marginTop: '24px' }}>
-          <ArrowLeft size={16} aria-hidden="true" /> Ver Todas as Publicações
-        </Link>
-      </div>
-    );
+    return <StatusPage code={404} />;
   }
 
   // Related posts from same category or other posts
