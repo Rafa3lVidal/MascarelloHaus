@@ -362,7 +362,7 @@ export const GovernanceAndRopaTab: React.FC<GovernanceAndRopaTabProps> = ({
 7. Dimensões Afetadas (CID): ${(inc.cidDimensions || ['Confidencialidade']).join(', ')}
 8. Natureza e Categoria dos Dados Pessoais Afetados: ${inc.affectedData || 'Em apuração'}
 9. Número Estimado de Titulares Afetados: ${inc.estimatedSubjects}
-10. Medidas Técnicas e de Segurança Utilizadas (Art. 48, § 1º, III): Criptografia TLS 1.3 / AES-256, políticas RLS no banco de dados, anonimização de IP por hash SHA-256, controle de acesso por função (RBAC) e trilha de auditoria imutável.
+10. Medidas Técnicas e de Segurança Utilizadas (Art. 48, § 1º, III): Criptografia em trânsito e em repouso, isolamento de dados por perfil, proteção anti-abuso sem armazenamento do endereço IP real e registro imutável de auditoria.
 11. Medidas de Contenção e Mitigação Adotadas (Art. 48, § 1º, VI): ${inc.containmentActions || 'Isolamento imediato, rotação de credenciais e auditoria forense.'}
 12. Justificativa de Prazo (se aplicável — Art. 48, § 1º, V): ${inc.delayJustification || 'Comunicação realizada tempestivamente dentro do prazo regulamentar de 3 dias úteis.'}
 ---------------------------------------------------------------------------------`;
@@ -605,7 +605,7 @@ export const GovernanceAndRopaTab: React.FC<GovernanceAndRopaTabProps> = ({
                   thirdParties: 'Sem compartilhamento externo',
                   internationalTransfer: 'Infraestrutura em nuvem com Cláusulas-Padrão ANPD',
                   retentionPeriod: '5 anos',
-                  securityMeasures: 'Criptografia TLS 1.3 / AES-256, políticas RLS e controle de acesso por função (RBAC)',
+                  securityMeasures: 'Criptografia em trânsito e em repouso, isolamento de dados e controle de acesso por perfil',
                   status: 'ativo',
                 });
               }}
@@ -1557,7 +1557,7 @@ export const GovernanceAndRopaTab: React.FC<GovernanceAndRopaTabProps> = ({
                   <label>
                     Diretriz Pública de Transferência Internacional de Dados (Arts. 33 a 36 e Res. 19/2024)
                     <FieldHelp
-                      text="Explicação clara ao visitante de que servidores em nuvem (como Supabase/Vercel) podem processar dados no exterior com segurança."
+                      text="Explicação clara ao visitante de que servidores em nuvem podem processar dados no exterior com segurança e cláusulas contratuais."
                     />
                   </label>
                   <textarea
@@ -1599,10 +1599,10 @@ export const GovernanceAndRopaTab: React.FC<GovernanceAndRopaTabProps> = ({
         <div className="settings-form-container" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
           <div className="settings-section">
             <h3 className="settings-section-title">
-              <Users size={18} /> Controle de Acessos e Usuários Autorizados (RBAC)
+              <Users size={18} /> Controle de Acessos e Usuários Autorizados
             </h3>
             <p className="settings-section-desc">
-              Relação real de usuários com acesso ao painel administrativo, sincronizada com a tabela <code>public.profiles</code> e protegida por políticas RLS no PostgreSQL. Apenas perfis de <strong>Administrador</strong> podem alterar níveis de permissão.
+              Relação de usuários autorizados a acessar o painel administrativo, protegida por regras rígidas de segurança no servidor. Apenas perfis de <strong>Administrador</strong> podem alterar níveis de permissão.
             </p>
 
             <div className="table-responsive">
@@ -1678,7 +1678,7 @@ export const GovernanceAndRopaTab: React.FC<GovernanceAndRopaTabProps> = ({
               <Scale size={18} /> Matriz de Responsabilidades e Menor Privilégio (Art. 46 e Art. 50)
             </h3>
             <p className="settings-section-desc">
-              Cada perfil possui escopo estritamente isolado tanto na interface quanto nas políticas RLS do banco de dados:
+              Cada perfil possui escopo estritamente isolado tanto na interface quanto nas regras de proteção do servidor:
             </p>
             <div className="table-responsive">
               <table className="admin-table">
@@ -1838,7 +1838,7 @@ export const GovernanceAndRopaTab: React.FC<GovernanceAndRopaTabProps> = ({
                     Compartilhamento com Terceiros / Operadores
                     <FieldHelp
                       text="Com quem esses dados são divididos fora do escritório (órgãos públicos, contabilidade, sistemas em nuvem)?"
-                      example="Poder Judiciário, Receita Federal, Supabase"
+                      example="Poder Judiciário, Receita Federal, Contabilidade"
                     />
                   </label>
                   <input
@@ -1894,7 +1894,7 @@ export const GovernanceAndRopaTab: React.FC<GovernanceAndRopaTabProps> = ({
                     Medidas Técnicas e Administrativas de Segurança (Art. 46)
                     <FieldHelp
                       text="O que o escritório faz para proteger esses dados contra vazamento ou acesso indevido?"
-                      example="Senhas fortes, controle de acesso RBAC/RLS, criptografia, acesso restrito à equipe"
+                      example="Senhas fortes, controle de acesso por perfil, criptografia, acesso restrito à equipe"
                     />
                   </label>
                   <input
@@ -2212,7 +2212,7 @@ export const GovernanceAndRopaTab: React.FC<GovernanceAndRopaTabProps> = ({
                     Razão Social / Nome do Operador *
                     <FieldHelp
                       text="Empresa parceira, fornecedor ou sistema externo que processa dados em nome do escritório."
-                      example="Supabase Inc., Contabilidade Silva Ltda., Google Workspace"
+                      example="Contabilidade Silva Ltda., Provedor de E-mail Corporativo"
                     />
                   </label>
                   <input
@@ -2632,7 +2632,7 @@ export const GovernanceAndRopaTab: React.FC<GovernanceAndRopaTabProps> = ({
 
       <ConfirmModal
         open={Boolean(pendingRoleChange)}
-        title="Confirmar Alteração de Perfil de Acesso (RBAC)"
+        title="Confirmar Alteração de Perfil de Acesso"
         message={
           pendingRoleChange
             ? `Deseja alterar o perfil de "${pendingRoleChange.profile.full_name}" (${pendingRoleChange.profile.email}) de ${ROLE_LABELS[pendingRoleChange.profile.role]} para ${ROLE_LABELS[pendingRoleChange.nextRole]}? Esta alteração modifica imediatamente as permissões no banco de dados e será registrada na auditoria.`

@@ -251,7 +251,7 @@ export const DEFAULT_LGPD_GOVERNANCE_CONFIG: LgpdGovernanceConfig = {
       internationalTransfer: 'Armazenamento criptografado em nuvem (Cláusulas-Padrão ANPD)',
       retentionPeriod: '5 anos após encerramento + prazos prescricionais legais (Art. 16, I)',
       retentionDays: 1825,
-      securityMeasures: 'Controle de acesso restrito por função (RBAC), políticas RLS, criptografia TLS 1.3/AES-256 e backup seguro',
+      securityMeasures: 'Controle de acesso restrito por perfil, isolamento de registros, criptografia em trânsito e em repouso e cópias de segurança periódicas',
       status: 'ativo',
     },
     {
@@ -265,10 +265,10 @@ export const DEFAULT_LGPD_GOVERNANCE_CONFIG: LgpdGovernanceConfig = {
       involvesMinors: false,
       dataSubjects: 'Titulares de dados e representantes legais',
       thirdParties: 'Sem compartilhamento externo (acesso restrito ao DPO)',
-      internationalTransfer: 'Infraestrutura de banco de dados criptografado (Supabase Inc.)',
+      internationalTransfer: 'Infraestrutura de banco de dados criptografado em nuvem',
       retentionPeriod: '5 anos para comprovação de atendimento perante a ANPD',
       retentionDays: 1825,
-      securityMeasures: 'Acesso exclusivo do DPO/Admin, URLs assinadas temporárias, protocolo único e trilha de auditoria',
+      securityMeasures: 'Acesso exclusivo do DPO e administradores, links temporários de acesso a anexos, protocolo único e registro de auditoria',
       status: 'ativo',
     },
     {
@@ -285,7 +285,7 @@ export const DEFAULT_LGPD_GOVERNANCE_CONFIG: LgpdGovernanceConfig = {
       internationalTransfer: 'Infraestrutura de nuvem com criptografia em repouso (AES-256)',
       retentionPeriod: '5 anos após conclusão da apuração',
       retentionDays: 1825,
-      securityMeasures: 'Anonimização nativa, hash SHA-256 sem coleta de IP real, bucket privado com URL assinada',
+      securityMeasures: 'Anonimização nativa, identificador criptográfico temporário sem coleta de IP real e armazenamento privado com links temporários',
       status: 'ativo',
     },
     {
@@ -302,7 +302,7 @@ export const DEFAULT_LGPD_GOVERNANCE_CONFIG: LgpdGovernanceConfig = {
       internationalTransfer: 'Infraestrutura de nuvem com criptografia em repouso',
       retentionPeriod: 'Vigência da relação comercial + 5 anos',
       retentionDays: 1825,
-      securityMeasures: 'Controle de acesso autenticado com RBAC/RLS, direito à revisão humana (Art. 20) e trilha de auditoria',
+      securityMeasures: 'Controle de acesso autenticado por perfil, direito à revisão humana (Art. 20) e registro de auditoria',
       status: 'ativo',
     },
     {
@@ -316,10 +316,10 @@ export const DEFAULT_LGPD_GOVERNANCE_CONFIG: LgpdGovernanceConfig = {
       involvesMinors: false,
       dataSubjects: 'Visitantes do site, potenciais clientes e parceiros',
       thirdParties: 'Sem compartilhamento externo',
-      internationalTransfer: 'Infraestrutura de nuvem segura (Supabase / Vercel)',
+      internationalTransfer: 'Infraestrutura de nuvem segura com criptografia',
       retentionPeriod: '24 meses após o encerramento do contato inicial (salvo contratação)',
       retentionDays: 730,
-      securityMeasures: 'Sanitização anti-XSS, verificação binária de anexos, protocolo e expurgo programado',
+      securityMeasures: 'Filtragem contra código malicioso, verificação de integridade de anexos, protocolo único e descarte programado',
       status: 'ativo',
     },
   ],
@@ -340,7 +340,7 @@ export const DEFAULT_LGPD_GOVERNANCE_CONFIG: LgpdGovernanceConfig = {
       probability: 'baixa',
       impact: 'alto',
       mitigationMeasures:
-        '1) Anonimização por padrão na interface; 2) Substituição de IP por hash efêmero SHA-256; 3) Armazenamento de anexos em bucket privado restrito por RLS e URLs assinadas temporárias; 4) Controle de acesso por função (RBAC) e trilha de auditoria imutável.',
+        '1) Anonimização por padrão na interface; 2) Proteção anti-abuso sem armazenamento do endereço IP real; 3) Armazenamento de anexos em ambiente privado com acesso restrito e links temporários; 4) Controle de acesso por perfil e registro imutável de auditoria.',
       dpoOpinion:
         'Parecer Favorável: As salvaguardas técnicas e administrativas implementadas mitigam os riscos a nível residual aceitável, atendendo aos Arts. 6º, 38 e 46 da LGPD.',
       status: 'vigente',
@@ -361,7 +361,7 @@ export const DEFAULT_LGPD_GOVERNANCE_CONFIG: LgpdGovernanceConfig = {
       probability: 'baixa',
       impact: 'medio',
       mitigationMeasures:
-        '1) Validação formal de identidade pelo DPO antes da entrega de dados; 2) Consulta pública protegida por dupla verificação (protocolo + contato); 3) Bucket de anexos privado com URL assinada; 4) Garantia de revisão humana de score automatizado (Art. 20).',
+        '1) Validação formal de identidade pelo DPO antes da entrega de dados; 2) Consulta pública protegida por dupla verificação (protocolo + contato); 3) Repositório privado de anexos com links temporários; 4) Garantia de revisão humana de pontuação automatizada (Art. 20).',
       dpoOpinion:
         'Parecer Favorável: Processo em plena conformidade com os Arts. 18, 19, 20, 38 e 46 da Lei nº 13.709/2018.',
       status: 'vigente',
@@ -400,32 +400,32 @@ export const DEFAULT_LGPD_GOVERNANCE_CONFIG: LgpdGovernanceConfig = {
   processors: [
     {
       id: 'proc-1',
-      name: 'Supabase Inc.',
-      cnpjOrId: 'Provedor Internacional de Banco de Dados & Autenticação',
+      name: 'Operador Internacional de Banco de Dados em Nuvem',
+      cnpjOrId: 'Infraestrutura de Banco de Dados & Autenticação Segura',
       role: 'operador',
-      serviceProvided: 'Banco de dados PostgreSQL gerenciado com Row Level Security (RLS), autenticação MFA e armazenamento criptografado (AES-256 / TLS 1.3).',
-      dataCategoriesShared: 'Registros de formulários, requisições LGPD, logs de consentimento e auditoria.',
-      country: 'Estados Unidos (AWS us-east)',
+      serviceProvided: 'Banco de dados gerenciado em nuvem com isolamento rigoroso por perfil, autenticação segura e armazenamento criptografado.',
+      dataCategoriesShared: 'Registros de formulários, requisições LGPD, registros de consentimento e trilha de auditoria.',
+      country: 'Estados Unidos (Transferência Internacional Regulada)',
       isInternationalTransfer: true,
       transferMechanism: 'clausulas_padrao_anpd',
-      securityCertifications: 'SOC 2 Type II, ISO/IEC 27001, HIPAA/GDPR Standard Clauses',
+      securityCertifications: 'SOC 2 Type II, ISO/IEC 27001 e Cláusulas-Padrão Contratuais',
       dpaSigned: true,
-      lastAuditDate: '2026-10-22',
+      lastAuditDate: '2026-12-11',
       status: 'ativo',
     },
     {
       id: 'proc-2',
-      name: 'Vercel Inc.',
-      cnpjOrId: 'Provedor de Hospedagem Edge & CDN Segura',
+      name: 'Operador de Hospedagem e Proteção de Borda',
+      cnpjOrId: 'Infraestrutura de Hospedagem Web & Proteção contra Ataques',
       role: 'operador',
-      serviceProvided: 'Hospedagem da aplicação web, certificado SSL/TLS automático, mitigação de ataques DDoS e firewall de borda.',
-      dataCategoriesShared: 'Metadados técnicos de requisição HTTPS e roteamento de sessão.',
-      country: 'Brasil (GRU1 - São Paulo) / Estados Unidos',
+      serviceProvided: 'Hospedagem do portal institucional, certificado digital automático (HTTPS), mitigação de sobrecarga e proteção de borda.',
+      dataCategoriesShared: 'Metadados técnicos estritamente necessários para entrega segura das páginas.',
+      country: 'Brasil / Estados Unidos',
       isInternationalTransfer: true,
       transferMechanism: 'clausulas_padrao_anpd',
-      securityCertifications: 'ISO/IEC 27001:2022, SOC 2 Type II, PCI-DSS',
+      securityCertifications: 'ISO/IEC 27001:2022, SOC 2 Type II',
       dpaSigned: true,
-      lastAuditDate: '2026-10-22',
+      lastAuditDate: '2026-12-11',
       status: 'ativo',
     },
     {
@@ -438,9 +438,9 @@ export const DEFAULT_LGPD_GOVERNANCE_CONFIG: LgpdGovernanceConfig = {
       country: 'Brasil (Videira — SC)',
       isInternationalTransfer: false,
       transferMechanism: 'nacional',
-      securityCertifications: 'Privacy by Design, Segurança de Aplicação (OWASP Top 10) e Controle de Acesso RBAC/RLS',
+      securityCertifications: 'Privacidade desde a Concepção, Boas Práticas de Segurança Web e Controle de Acesso por Perfil',
       dpaSigned: true,
-      lastAuditDate: '2026-11-16',
+      lastAuditDate: '2026-12-11',
       status: 'ativo',
     },
   ],
@@ -473,7 +473,7 @@ export const DEFAULT_PRIVACY_TEMPLATE_HTML = `<p><em>O presente Aviso de Privaci
       <td>Responder à solicitação de atendimento e conduzir procedimentos preliminares relacionados a eventual contratação de serviços jurídicos.</td>
       <td><strong>Art. 7º, V</strong> (procedimentos preliminares relacionados a contrato).</td>
       <td>${LEGAL_CONFIG.retention.contactForm}</td>
-      <td>Infraestrutura tecnológica (Supabase e Vercel) e equipe interna de atendimento.</td>
+      <td>Infraestrutura tecnológica em nuvem e equipe interna de atendimento.</td>
     </tr>
     <tr>
       <td><strong>Central do Titular (LGPD)</strong></td>
@@ -481,7 +481,7 @@ export const DEFAULT_PRIVACY_TEMPLATE_HTML = `<p><em>O presente Aviso de Privaci
       <td>Receber, validar identidade, processar e responder às requisições de direitos dos titulares e emitir protocolo de acompanhamento.</td>
       <td><strong>Art. 7º, II</strong> (cumprimento de obrigação legal — Art. 18 da LGPD).</td>
       <td>${LEGAL_CONFIG.retention.dataSubjectRequests}</td>
-      <td>Acesso restrito à Encarregada (DPO), equipe de governança e infraestrutura de banco de dados (Supabase).</td>
+      <td>Acesso restrito à Encarregada (DPO), equipe de governança e infraestrutura de banco de dados em nuvem.</td>
     </tr>
     <tr>
       <td><strong>Canal de Denúncias</strong></td>
@@ -497,7 +497,7 @@ export const DEFAULT_PRIVACY_TEMPLATE_HTML = `<p><em>O presente Aviso de Privaci
       <td>Avaliar o nível de maturidade em proteção de dados de fornecedores e parceiros para diligência pré-contratual e gestão de risco.</td>
       <td><strong>Art. 7º, V e IX</strong> (procedimentos preliminares a contrato e legítimo interesse).</td>
       <td>${LEGAL_CONFIG.retention.complianceQuiz}</td>
-      <td>Equipe jurídica/compliance interna e infraestrutura (Supabase).</td>
+      <td>Equipe jurídica/compliance interna e infraestrutura segura em nuvem.</td>
     </tr>
     <tr>
       <td><strong>WhatsApp e E-mail Institucional</strong></td>
@@ -509,7 +509,7 @@ export const DEFAULT_PRIVACY_TEMPLATE_HTML = `<p><em>O presente Aviso de Privaci
     </tr>
     <tr>
       <td><strong>Cookies e Armazenamento Local</strong></td>
-      <td>Preferências de consentimento, semente anti-bot (<code>mh_sec_seed</code>), controle de envio (<code>mh_rl_*</code>) e, se autorizado, rascunhos locais (<code>mh_form_state_*</code>).</td>
+      <td>Preferências de consentimento, controles de segurança contra envios automatizados e, se autorizado, rascunhos locais de formulários.</td>
       <td>Segurança contra abuso/spam, manutenção de sessão administrativa e salvamento opcional de rascunhos de formulários.</td>
       <td>Necessários: <strong>Art. 7º, IX</strong> (legítimo interesse). Opcionais (funcionais): <strong>Art. 7º, I</strong> (consentimento).</td>
       <td>${LEGAL_CONFIG.retention.cookiesEssential} (funcionais até revogação).</td>
@@ -535,10 +535,10 @@ export const DEFAULT_PRIVACY_TEMPLATE_HTML = `<p><em>O presente Aviso de Privaci
 <p>${LEGAL_CONFIG.security.ageNotice} O escritório não coleta intencionalmente dados de menores de idade por meio dos formulários do site. Na hipótese estrita de representação jurídica que envolva crianças ou adolescentes, o tratamento ocorre exclusivamente em seu melhor interesse e mediante consentimento específico e em destaque dado por pelo menos um dos pais ou pelo representante legal (Art. 14, § 1º).</p>
 
 <h3>6. Operadores e Transferência Internacional de Dados (Arts. 33 a 36 e Res. CD/ANPD nº 19/2024)</h3>
-<p>Não comercializamos dados pessoais. Para operação do portal, contamos com os operadores tecnológicos <strong>Supabase Inc.</strong> (banco de dados e armazenamento privado de anexos), <strong>Vercel Inc.</strong> (hospedagem e mitigação DDoS) e <strong>${LEGAL_CONFIG.developer.name}</strong> (desenvolvimento e suporte técnico). A relação completa de operadores, papéis e mecanismos de transferência internacional pode ser consultada na aba <a href="/central-de-protecao-de-dados/?aba=direitos">Direitos, DPO &amp; Operadores</a>. Quando houver processamento em data centers no exterior, aplicam-se os Arts. 33 a 36 da LGPD e a Resolução CD/ANPD nº 19/2024, com Cláusulas-Padrão Contratuais e conexão protegida por encriptação (TLS 1.3 e AES-256).</p>
+<p>Não comercializamos dados pessoais. Para operação do portal, contamos com operadores tecnológicos especializados em banco de dados e armazenamento privado de anexos, hospedagem segura com proteção contra sobrecarga e <strong>${LEGAL_CONFIG.developer.name}</strong> (desenvolvimento e suporte técnico). A relação de categorias de operadores, papéis e mecanismos de transferência internacional pode ser consultada na aba <a href="/central-de-protecao-de-dados/?aba=direitos">Direitos, DPO &amp; Operadores</a>. Quando houver processamento em servidores no exterior, aplicam-se os Arts. 33 a 36 da LGPD e a Resolução CD/ANPD nº 19/2024, com Cláusulas-Padrão Contratuais e conexão protegida por criptografia.</p>
 
 <h3>7. Segurança da Informação e Comunicação de Incidentes (Arts. 46 a 49 e Res. CD/ANPD nº 15/2024)</h3>
-<p>Adotamos controles técnicos de segurança desde a concepção (<em>Privacy by Design</em>): autenticação segura com controle de acesso por função (RBAC) e políticas de isolamento no banco (RLS), anonimização de IP por hash SHA-256, verificação de integridade de anexos, bucket privado com URLs assinadas de curta duração (5 minutos) e trilha de auditoria imutável. Na ocorrência de incidente de segurança que possa acarretar risco ou dano relevante aos titulares, a comunicação à ANPD e aos titulares afetados será efetuada no prazo regulamentar de <strong>3 (três) dias úteis</strong>, nos termos da Resolução CD/ANPD nº 15/2024.</p>
+<p>Adotamos controles técnicos de segurança desde a concepção: autenticação protegida com controle de acesso por perfil e isolamento de dados, proteção anti-abuso sem armazenamento do endereço IP real, verificação de integridade de anexos, armazenamento privado com links temporários de acesso e registro imutável de auditoria. Na ocorrência de incidente de segurança que possa acarretar risco ou dano relevante aos titulares, a comunicação à ANPD e aos titulares afetados será efetuada no prazo regulamentar de <strong>3 (três) dias úteis</strong>, nos termos da Resolução CD/ANPD nº 15/2024.</p>
 
 <h3>8. Encarregado pelo Tratamento de Dados Pessoais — DPO Titular e Substituto (Art. 41 e Res. CD/ANPD nº 18/2024)</h3>
 <p>Para dúvidas, exercício de direitos ou solicitação de informações sobre testes de balanceamento (LIA), contate nossos Encarregados:</p>

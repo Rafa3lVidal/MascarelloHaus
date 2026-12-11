@@ -492,7 +492,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                   <strong>{profile?.email || userEmail}</strong>
                 </div>
                 <div>
-                  <small>Nível de Permissão (RBAC)</small>
+                  <small>Nível de Permissão</small>
                   <span className="badge-tone info">
                     {profile?.role ? ROLE_LABELS[profile.role] || profile.role : 'Equipe'}
                   </span>

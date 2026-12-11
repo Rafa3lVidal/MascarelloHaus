@@ -148,7 +148,7 @@ export const PagesAndAreasTab: React.FC<PagesAndAreasTabProps> = ({
     const title = areaForm.title.trim();
     const slug = generateSlugFromTitle(areaForm.slug || title);
     if (!title || !slug || !areaForm.short_description.trim()) {
-      onShowToast('error', 'Título, slug e descrição resumida são obrigatórios.');
+      onShowToast('error', 'Título, endereço da página e descrição resumida são obrigatórios.');
       return;
     }
 
@@ -245,7 +245,7 @@ export const PagesAndAreasTab: React.FC<PagesAndAreasTabProps> = ({
             <thead>
               <tr>
                 <th>Título da Página</th>
-                <th>Slug da Rota</th>
+                <th>Endereço da Página (URL)</th>
                 <th>Título SEO</th>
                 <th>Status</th>
                 <th>Ações</th>
@@ -312,7 +312,7 @@ export const PagesAndAreasTab: React.FC<PagesAndAreasTabProps> = ({
               <tr>
                 <th>Ordem</th>
                 <th>Área de Atuação</th>
-                <th>Slug</th>
+                <th>Endereço (URL)</th>
                 <th>Resumo</th>
                 <th>Status</th>
                 <th>Ações</th>
@@ -534,7 +534,7 @@ export const PagesAndAreasTab: React.FC<PagesAndAreasTabProps> = ({
               </div>
 
               <div className="form-group">
-                <label>Slug da Rota *</label>
+                <label>Endereço da Página (URL) *</label>
                 <input
                   type="text"
                   required

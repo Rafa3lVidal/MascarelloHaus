@@ -343,14 +343,14 @@ export const AuditAndSecurityTab: React.FC<AuditAndSecurityTabProps> = ({
                   <strong>{profile?.email || userEmail}</strong>
                 </div>
                 <div>
-                  <small>Perfil de Acesso (RBAC)</small>
+                  <small>Perfil de Acesso</small>
                   <span className="badge-tone info">
                     {profile?.role ? ROLE_LABELS[profile.role] || profile.role : 'Equipe'}
                   </span>
                 </div>
                 <div>
                   <small>Proteção de Sessão</small>
-                  <span className="badge-tone success">RLS + Timeout 60 min</span>
+                  <span className="badge-tone success">Isolamento de Dados + Expiração em 60 min</span>
                 </div>
               </div>
             </div>

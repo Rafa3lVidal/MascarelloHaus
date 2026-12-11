@@ -1035,7 +1035,7 @@ export async function openSecureAttachment(att: { url?: string; path?: string; n
   }
 
   if (!storagePath || storagePath.includes('..') || storagePath.startsWith('/')) {
-    throw new Error('Caminho do anexo inválido ou não encontrado para geração de URL assinada.');
+    throw new Error('Arquivo anexo inválido ou indisponível para visualização.');
   }
 
   const { data, error } = await supabase.storage
@@ -1043,7 +1043,7 @@ export async function openSecureAttachment(att: { url?: string; path?: string; n
     .createSignedUrl(storagePath, 300);
 
   if (error || !data?.signedUrl) {
-    throw new Error(error?.message || 'Não foi possível gerar a URL assinada do anexo.');
+    throw new Error('Não foi possível abrir o anexo no momento. Tente novamente em instantes.');
   }
 
   window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
