@@ -1,5 +1,6 @@
 import React from 'react';
 import { LEGAL_CONFIG } from '../config/legal';
+import { WhatsAppIcon } from './SocialIcons';
 
 export const WhatsAppButton: React.FC = () => {
   return (
@@ -11,7 +12,7 @@ export const WhatsAppButton: React.FC = () => {
       aria-label="Atendimento via WhatsApp"
     >
       <span className="wa-pulse-wave" aria-hidden="true"></span>
-      <i className="fa-brands fa-whatsapp wa-icon" aria-hidden="true"></i>
+      <WhatsAppIcon size={30} className="wa-icon" />
       <span className="whatsapp-tooltip" aria-hidden="true">Atendimento WhatsApp</span>
 
       <style>{`

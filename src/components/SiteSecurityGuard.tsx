@@ -136,8 +136,9 @@ export const SiteSecurityGuard: React.FC = () => {
       }
     };
 
-    // 6. Block Bulk Cloning Shortcuts (Ctrl+S, Ctrl+U)
+    // 6. Block Bulk Cloning Shortcuts (Ctrl+S, Ctrl+U) on public pages only
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (window.location.pathname.startsWith('/admin')) return;
       const key = e.key.toLowerCase();
       if ((e.ctrlKey || e.metaKey) && (key === 's' || key === 'u')) {
         e.preventDefault();

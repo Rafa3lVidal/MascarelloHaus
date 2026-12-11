@@ -213,7 +213,7 @@ export const PostsTab: React.FC<PostsTabProps> = ({
     const cleanSlug = generateSlugFromTitle(postForm.slug || trimmedTitle);
 
     if (!trimmedTitle || !cleanSlug) {
-      onShowToast('error', 'Título e Slug válidos são obrigatórios.');
+      onShowToast('error', 'Título e endereço da página válidos são obrigatórios.');
       return;
     }
 
@@ -323,7 +323,7 @@ export const PostsTab: React.FC<PostsTabProps> = ({
   const handleExport = () => {
     exportToCsv(
       `publicacoes-mascarellohaus-${new Date().toISOString().slice(0, 10)}.csv`,
-      ['ID', 'Título', 'Slug', 'Categoria', 'Status', 'PDF', 'Data Publicação'],
+      ['ID', 'Título', 'Endereço (URL)', 'Categoria', 'Status', 'PDF', 'Data Publicação'],
       filteredPosts.map((p) => [
         p.id,
         p.title,
@@ -344,7 +344,7 @@ export const PostsTab: React.FC<PostsTabProps> = ({
             <Search size={16} color="#94a3b8" />
             <input
               type="text"
-              placeholder="Pesquisar por título, slug ou resumo..."
+              placeholder="Pesquisar por título, endereço ou resumo..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
@@ -394,7 +394,7 @@ export const PostsTab: React.FC<PostsTabProps> = ({
               <th>Capa</th>
               <th>Título & Resumo</th>
               <th>Categoria</th>
-              <th>Slug / Rota</th>
+              <th>Endereço (URL)</th>
               <th>Status</th>
               <th>Data</th>
               <th>Ações</th>
@@ -547,7 +547,7 @@ export const PostsTab: React.FC<PostsTabProps> = ({
               <div className="form-row">
                 <div className="form-group col-6">
                   <label>
-                    Slug / Rota URL *
+                    Endereço da Publicação (URL) *
                     <FieldHelp text="Endereço amigável usado na URL pública do artigo. Alterar o slug de um artigo já publicado pode quebrar links externos." example="cartilha-aspectos-lgpd" />
                   </label>
                   <div style={{ display: 'flex', gap: '6px' }}>
@@ -565,7 +565,7 @@ export const PostsTab: React.FC<PostsTabProps> = ({
                       onClick={() =>
                         setPostForm({ ...postForm, slug: generateSlugFromTitle(postForm.title) })
                       }
-                      title="Gerar slug a partir do título"
+                      title="Gerar endereço a partir do título"
                     >
                       Gerar
                     </button>

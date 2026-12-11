@@ -1,12 +1,26 @@
 import React, { Suspense, lazy } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { Home } from './pages/Home';
-import { QuemSomos } from './pages/QuemSomos';
-import { AreasDeAtuacao } from './pages/AreasDeAtuacao';
-import { AreaIndividual } from './pages/AreaIndividual';
-import { ArtigosEPublicacoes } from './pages/ArtigosEPublicacoes';
-import { PostIndividual } from './pages/PostIndividual';
-import { Contato } from './pages/Contato';
+import { StatusPage } from './pages/StatusPage';
+
+const QuemSomos = lazy(() =>
+  import('./pages/QuemSomos').then((m) => ({ default: m.QuemSomos }))
+);
+const AreasDeAtuacao = lazy(() =>
+  import('./pages/AreasDeAtuacao').then((m) => ({ default: m.AreasDeAtuacao }))
+);
+const AreaIndividual = lazy(() =>
+  import('./pages/AreaIndividual').then((m) => ({ default: m.AreaIndividual }))
+);
+const ArtigosEPublicacoes = lazy(() =>
+  import('./pages/ArtigosEPublicacoes').then((m) => ({ default: m.ArtigosEPublicacoes }))
+);
+const PostIndividual = lazy(() =>
+  import('./pages/PostIndividual').then((m) => ({ default: m.PostIndividual }))
+);
+const Contato = lazy(() =>
+  import('./pages/Contato').then((m) => ({ default: m.Contato }))
+);
 
 const CentralProtecaoDados = lazy(() =>
   import('./pages/CentralProtecaoDados').then((m) => ({ default: m.CentralProtecaoDados }))
@@ -118,9 +132,17 @@ export const AppRoutes: React.FC = () => {
         <Route path="/dashboard" element={<Navigate to="/admin/dashboard" replace />} />
         <Route path="/dashboard/" element={<Navigate to="/admin/dashboard" replace />} />
 
+        {/* Páginas de Erro Amigáveis */}
+        <Route path="/403" element={<StatusPage code={403} />} />
+        <Route path="/429" element={<StatusPage code={429} />} />
+        <Route path="/500" element={<StatusPage code={500} />} />
+
         {/* Rota Dinâmica para Artigos ou Páginas por Slug */}
         <Route path="/:slug" element={<PostIndividual />} />
         <Route path="/:slug/" element={<PostIndividual />} />
+
+        {/* Fallback 404 para qualquer rota não mapeada */}
+        <Route path="*" element={<StatusPage code={404} />} />
       </Routes>
     </Suspense>
   );

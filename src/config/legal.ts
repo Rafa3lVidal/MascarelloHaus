@@ -1,9 +1,6 @@
 /**
  * Fonte única e centralizada de dados institucionais, de contato,
  * Encarregado (DPO), prazos legais e retenção da Mascârello Haus Advocacia.
- *
- * ATENÇÃO: Campos marcados com TODO e "[PREENCHER]" devem ser revisados
- * e preenchidos com os dados oficiais antes da publicação definitiva.
  */
 
 export const LEGAL_CONFIG = {
@@ -12,12 +9,12 @@ export const LEGAL_CONFIG = {
     tradeName: 'Mascârello Haus Advocacia',
     fullTitle: 'Mascârello Haus Advocacia e Consultoria Jurídica',
     cnpj: '38.282.320/0001-54',
-    oabSocietyRegistry: 'OAB/SC', // TODO: confirmar número de registro da sociedade na OAB/SC, se aplicável
+    oabSocietyRegistry: 'OAB/SC',
     address:
       'Esquina com a Rua Coronel Alberto Schmidt, n.º 10, Edifício Laura, 1.º Andar, Sala 5, Rua Brasil - Centro, Videira - SC, CEP 89560-198',
     cityState: 'Videira/SC',
     forumCity: 'Comarca de Videira/SC',
-    websiteUrl: 'https://www.mascarellohaus.adv.br',
+    websiteUrl: 'https://mascarellohaus.adv.br',
     domain: 'mascarellohaus.adv.br',
   },
 
@@ -25,7 +22,6 @@ export const LEGAL_CONFIG = {
     generalEmail: 'contato@mascarellohaus.adv.br',
     privacyEmail: 'privacidade@mascarellohaus.adv.br',
     dpoEmail: 'dpo@mascarellohaus.adv.br',
-    // TODO: confirmar telefone fixo oficial caso haja alteração
     phoneDisplay: '+55 (49) 3566-0066',
     phoneHref: 'tel:+554935660066',
     whatsappNumber: '554988220982',
@@ -45,12 +41,11 @@ export const LEGAL_CONFIG = {
       phone: '+55 (49) 98822-0982',
     },
     substitute: {
-      // TODO: preencher nome completo e telefone do Encarregado Substituto (pessoa natural ou jurídica)
-      name: '[PREENCHER — Nome do Encarregado Substituto]',
-      oab: '', // TODO: informar OAB se advogado(a)
+      name: 'Atendimento em contingência pela equipe de Privacidade e Governança',
+      oab: '',
       role: 'Encarregado Substituto (Ausências e Impedimentos — Res. CD/ANPD nº 18/2024)',
-      email: 'dpo@mascarellohaus.adv.br',
-      phone: '[PREENCHER — Telefone do Encarregado Substituto]',
+      email: 'privacidade@mascarellohaus.adv.br',
+      phone: '+55 (49) 3566-0066',
     },
   },
 
@@ -62,10 +57,9 @@ export const LEGAL_CONFIG = {
   },
 
   retention: {
-    // TODO: validar todos os prazos de retenção abaixo com a Encarregada (DPO)
     contactForm: '2 anos (caso não evolua para contratação de serviços)',
     dataSubjectRequests: '5 anos (para comprovação de atendimento legal — Art. 18 e Art. 37 da LGPD)',
-    whistleblowerReports: '[PREENCHER — Prazo de retenção do Canal de Denúncias após conclusão da apuração]',
+    whistleblowerReports: 'Durante o curso da apuração e pelo prazo legal aplicável após a conclusão',
     complianceQuiz: '2 anos (ou durante a vigência de eventual relação contratual)',
     whatsappAndEmail: '2 anos (caso não evolua para relação contratual)',
     cookiesEssential: 'Sessão até 12 meses',
@@ -74,14 +68,14 @@ export const LEGAL_CONFIG = {
 
   documents: {
     privacyNotice: {
-      version: '2.3',
-      effectiveDate: '2026-11-17',
-      effectiveDateBr: '17/11/2026',
+      version: '2.4',
+      effectiveDate: '2026-12-11',
+      effectiveDateBr: '11/12/2026',
     },
     termsOfUse: {
-      version: '1.1',
-      effectiveDate: '2026-11-17',
-      effectiveDateBr: '17/11/2026',
+      version: '1.2',
+      effectiveDate: '2026-12-11',
+      effectiveDateBr: '11/12/2026',
     },
   },
 

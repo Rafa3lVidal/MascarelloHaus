@@ -28,6 +28,9 @@ import {
   sanitizeText,
   generateProtocol,
   getAnonymousIpHash,
+  checkFormDeduplication,
+  recordFormDeduplication,
+  translateUserFriendlyError,
   checkClientRateLimit,
   recordClientSubmission,
   validateSecurityState,
@@ -241,6 +244,14 @@ export const CanalDenuncias: React.FC = () => {
       return;
     }
 
+    const dedupKey = `${formData.fatos.join(',')}|${cleanDesc}`;
+    if (checkFormDeduplication('denuncias', dedupKey).duplicate) {
+      setErrorMessage(
+        'Este relato já foi registrado há poucos instantes. Utilize o número de protocolo exibido para acompanhar o andamento.'
+      );
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
@@ -292,6 +303,7 @@ export const CanalDenuncias: React.FC = () => {
         LEGAL_CONFIG.documents.privacyNotice.version
       );
       recordClientSubmission('denuncias');
+      recordFormDeduplication('denuncias', dedupKey);
 
       saveLocalProtocolReceipt({
         protocol: generatedProtocol,
@@ -307,11 +319,12 @@ export const CanalDenuncias: React.FC = () => {
       localStorage.removeItem(DRAFT_STORAGE_KEY);
       setProtocol(generatedProtocol);
       setSecurity(createInitialSecurityState());
-    } catch (err: any) {
-      console.error('Erro ao enviar denúncia:', err);
+    } catch (err: unknown) {
       setErrorMessage(
-        err?.message ||
-          'Erro ao registrar denúncia. Por favor, tente novamente ou contate diretamente a ouvidoria.'
+        translateUserFriendlyError(
+          err,
+          'Não foi possível registrar o relato no momento. Tente novamente em instantes ou contate diretamente a ouvidoria.'
+        )
       );
     } finally {
       setIsSubmitting(false);

@@ -11,48 +11,52 @@ import { Lock, Mail, AlertCircle, Shield, Eye, EyeOff, ArrowLeft, Clock } from '
  */
 const MFA_UI_ENABLED = false;
 
-const LOGIN_ATTEMPTS_KEY = 'mh_admin_login_guard_v1';
+const LOGIN_ATTEMPTS_KEY = 'mh_admin_login_guard_v2';
 const MAX_FAILED_ATTEMPTS = 5;
-const LOCKOUT_SECONDS = 120;
 
 interface LoginGuardState {
   failures: number;
+  lockoutStage: number;
   lockedUntil: number;
+}
+
+function getProgressiveLockoutSeconds(stage: number): number {
+  if (stage <= 1) return 60;
+  if (stage === 2) return 180;
+  return 600;
 }
 
 function readLoginGuard(): LoginGuardState {
   try {
-    const raw = sessionStorage.getItem(LOGIN_ATTEMPTS_KEY);
-    if (!raw) return { failures: 0, lockedUntil: 0 };
+    const raw = localStorage.getItem(LOGIN_ATTEMPTS_KEY);
+    if (!raw) return { failures: 0, lockoutStage: 0, lockedUntil: 0 };
     const parsed = JSON.parse(raw);
     return {
       failures: Number(parsed?.failures) || 0,
+      lockoutStage: Number(parsed?.lockoutStage) || 0,
       lockedUntil: Number(parsed?.lockedUntil) || 0,
     };
   } catch {
-    return { failures: 0, lockedUntil: 0 };
+    return { failures: 0, lockoutStage: 0, lockedUntil: 0 };
   }
 }
 
 function writeLoginGuard(state: LoginGuardState): void {
   try {
-    sessionStorage.setItem(LOGIN_ATTEMPTS_KEY, JSON.stringify(state));
+    localStorage.setItem(LOGIN_ATTEMPTS_KEY, JSON.stringify(state));
   } catch {
     // Ignore storage quota errors
   }
 }
 
 function translateAuthError(message?: string): string {
-  if (!message) return 'Falha na autenticação. Verifique suas credenciais.';
+  if (!message) return 'E-mail ou senha inválidos. Verifique os dados informados.';
   const lower = message.toLowerCase();
   if (lower.includes('perfil administrativo') || lower.includes('aguarde')) {
     return message;
   }
-  if (lower.includes('invalid login credentials')) {
+  if (lower.includes('invalid login credentials') || lower.includes('email not confirmed')) {
     return 'E-mail ou senha inválidos. Verifique os dados informados.';
-  }
-  if (lower.includes('email not confirmed')) {
-    return 'Confirme seu e-mail institucional antes de acessar o painel.';
   }
   if (lower.includes('too many requests') || lower.includes('rate limit')) {
     return 'Muitas tentativas seguidas. Aguarde alguns instantes e tente novamente.';
@@ -184,7 +188,7 @@ export const AdminLogin: React.FC = () => {
       }
 
       // Reset do contador de tentativas após login bem-sucedido
-      writeLoginGuard({ failures: 0, lockedUntil: 0 });
+      writeLoginGuard({ failures: 0, lockoutStage: 0, lockedUntil: 0 });
       setLockSecondsLeft(0);
 
       // Registro best-effort na trilha de auditoria
@@ -205,16 +209,19 @@ export const AdminLogin: React.FC = () => {
     } catch (err: any) {
       const current = readLoginGuard();
       const nextFailures = current.failures + 1;
-      const lockedUntil =
-        nextFailures >= MAX_FAILED_ATTEMPTS ? Date.now() + LOCKOUT_SECONDS * 1000 : 0;
+      const reachedLimit = nextFailures >= MAX_FAILED_ATTEMPTS;
+      const nextStage = reachedLimit ? current.lockoutStage + 1 : current.lockoutStage;
+      const lockSecs = reachedLimit ? getProgressiveLockoutSeconds(nextStage) : 0;
+      const lockedUntil = reachedLimit ? Date.now() + lockSecs * 1000 : 0;
       writeLoginGuard({
-        failures: nextFailures >= MAX_FAILED_ATTEMPTS ? 0 : nextFailures,
+        failures: reachedLimit ? 0 : nextFailures,
+        lockoutStage: nextStage,
         lockedUntil,
       });
       if (lockedUntil > 0) {
-        setLockSecondsLeft(LOCKOUT_SECONDS);
+        setLockSecondsLeft(lockSecs);
         setErrorMsg(
-          `Limite de ${MAX_FAILED_ATTEMPTS} tentativas excedido. Por segurança, aguarde ${LOCKOUT_SECONDS} segundos para tentar novamente.`
+          `Limite de ${MAX_FAILED_ATTEMPTS} tentativas excedido. Por segurança, aguarde ${lockSecs} segundos para tentar novamente.`
         );
       } else {
         setErrorMsg(translateAuthError(err?.message));

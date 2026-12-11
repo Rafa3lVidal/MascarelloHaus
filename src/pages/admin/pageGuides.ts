@@ -54,7 +54,7 @@ export const PAGE_GUIDES: Record<DashboardTab, PageGuideContent> = {
           'Clique direto no selo de status na tabela para deixar o artigo visível no site (Publicado) ou escondido enquanto você termina de revisar (Rascunho).',
       },
       {
-        label: 'Slug / Endereço URL',
+        label: 'Endereço da Página (URL)',
         description:
           'É o final do link do artigo no site (ex.: /cartilha-lgpd/). O botão "Gerar" cria o link automaticamente a partir do título.',
       },

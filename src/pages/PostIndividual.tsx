@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { fetchPostBySlug } from '../lib/postsService';
 import { useParams, useLocation, Link } from 'react-router-dom';
 import { SEO } from '../components/SEO';
+import { StatusPage } from './StatusPage';
 import { POSTS_DATA, Post } from '../data/postsData';
 import { Calendar, Tag, ArrowLeft, Download, ExternalLink, MessageCircle, FileText, Share2, Check } from 'lucide-react';
 
@@ -25,17 +26,7 @@ export const PostIndividual: React.FC = () => {
   }, [currentSlug]);
 
   if (!post) {
-    return (
-      <div className="container" style={{ padding: '120px 20px', textAlign: 'center' }}>
-        <h2>Publicação não encontrada</h2>
-        <p style={{ marginTop: '12px', color: 'var(--color-text-muted)' }}>
-          A publicação ou artigo solicitado não foi localizado em nossa base de dados.
-        </p>
-        <Link to="/artigos-e-publicacoes/" className="btn btn-primary" style={{ marginTop: '24px' }}>
-          <ArrowLeft size={16} aria-hidden="true" /> Ver Todas as Publicações
-        </Link>
-      </div>
-    );
+    return <StatusPage code={404} />;
   }
 
   // Related posts from same category or other posts
@@ -70,6 +61,37 @@ export const PostIndividual: React.FC = () => {
           { name: 'Artigos e Publicações', url: '/artigos-e-publicacoes/' },
           { name: post.title, url: `/${post.slug}/` },
         ]}
+        jsonLd={{
+          '@context': 'https://schema.org',
+          '@type': 'BlogPosting',
+          headline: post.title,
+          description: post.excerpt,
+          datePublished: post.published_at,
+          dateModified: post.published_at,
+          inLanguage: 'pt-BR',
+          mainEntityOfPage: {
+            '@type': 'WebPage',
+            '@id': `https://mascarellohaus.adv.br/${post.slug}/`,
+          },
+          author: {
+            '@type': 'Organization',
+            name: 'Mascârello Haus Advocacia',
+            url: 'https://mascarellohaus.adv.br/',
+          },
+          publisher: {
+            '@type': 'Organization',
+            name: 'Mascârello Haus Advocacia',
+            logo: {
+              '@type': 'ImageObject',
+              url: 'https://mascarellohaus.adv.br/assets/logo2025.png',
+            },
+          },
+          image: post.featured_image_url
+            ? post.featured_image_url.startsWith('http')
+              ? post.featured_image_url
+              : `https://mascarellohaus.adv.br${post.featured_image_url}`
+            : 'https://mascarellohaus.adv.br/assets/hero-slide-1.png',
+        }}
       />
 
       {/* Header do Post */}

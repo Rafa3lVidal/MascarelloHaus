@@ -18,6 +18,7 @@ import {
   formatFileSize,
   UploadedAttachment,
   uploadFormFiles,
+  translateUserFriendlyError,
 } from '../lib/formSecurity';
 
 export interface FileUploaderProps {
@@ -113,9 +114,13 @@ export default function FileUploader({
         const updated = maxFiles === 1 ? uploaded : [...attachments, ...uploaded];
         onAttachmentsChange(updated);
         setUploadStatusText(null);
-      } catch (err: any) {
-        console.error('Erro no upload imediato:', err);
-        setErrorMsg(err?.message || 'Falha ao enviar arquivo para o servidor.');
+      } catch (err: unknown) {
+        setErrorMsg(
+          translateUserFriendlyError(
+            err,
+            'Não foi possível enviar o arquivo no momento. Verifique o formato e tente novamente.'
+          )
+        );
       } finally {
         setIsUploading(false);
       }

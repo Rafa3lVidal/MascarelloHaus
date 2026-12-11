@@ -146,6 +146,10 @@ export function sanitizeRichHtml(dirtyHtml: string): string {
           el.removeAttribute(attr.name);
           continue;
         }
+        if (attrName === 'target' && !['_blank', '_self'].includes(attr.value.toLowerCase())) {
+          el.removeAttribute(attr.name);
+          continue;
+        }
         if (attrName === 'class') {
           const safeClass = attr.value.replace(/[^a-zA-Z0-9_\-\s]/g, '').trim();
           if (safeClass) {

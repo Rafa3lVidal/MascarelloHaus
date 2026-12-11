@@ -41,8 +41,7 @@ export async function fetchPublishedPosts(): Promise<Post[]> {
         extra_text: cleanHtmlTags(row.extra_text),
       };
     });
-  } catch (err) {
-    console.warn('Erro ao carregar posts do Supabase, utilizando fallback estático:', err);
+  } catch {
     return POSTS_DATA;
   }
 }
@@ -77,8 +76,7 @@ export async function fetchPostBySlug(slug: string): Promise<Post | undefined> {
       author_name: 'Mascârello Haus Advocacia',
       extra_text: cleanHtmlTags(data.extra_text),
     };
-  } catch (err) {
-    console.warn('Erro ao carregar post por slug do Supabase:', err);
+  } catch {
     return POSTS_DATA.find((p) => p.slug === slug);
   }
 }

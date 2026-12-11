@@ -28,6 +28,9 @@ import {
   sanitizeEmail,
   generateProtocol,
   getAnonymousIpHash,
+  checkFormDeduplication,
+  recordFormDeduplication,
+  translateUserFriendlyError,
   checkClientRateLimit,
   recordClientSubmission,
   validateSecurityState,
@@ -127,6 +130,15 @@ export const Contato: React.FC = () => {
       return;
     }
 
+    const dedupKey = `${cleanEmail}|${cleanPhone}|${cleanSubject}|${cleanMessage}`;
+    if (checkFormDeduplication('contato', dedupKey).duplicate) {
+      setErrorMessage(
+        'Esta mensagem já foi enviada há poucos instantes. Aguarde o retorno da nossa equipe ou revise os dados antes de reenviar.'
+      );
+      setStatus('error');
+      return;
+    }
+
     setStatus('submitting');
 
     try {
@@ -162,6 +174,7 @@ export const Contato: React.FC = () => {
         LEGAL_CONFIG.documents.privacyNotice.version
       );
       recordClientSubmission('contato');
+      recordFormDeduplication('contato', dedupKey);
 
       setProtocol(generatedProtocol);
       setStatus('success');
@@ -175,12 +188,13 @@ export const Contato: React.FC = () => {
       });
       setAttachments([]);
       setSecurity(createInitialSecurityState());
-    } catch (err: any) {
-      console.error('Erro ao enviar mensagem:', err);
+    } catch (err: unknown) {
       setStatus('error');
       setErrorMessage(
-        err?.message ||
-          'Ocorreu um erro ao enviar sua mensagem. Por favor, tente novamente ou contate-nos por telefone.'
+        translateUserFriendlyError(
+          err,
+          'Não foi possível enviar sua mensagem no momento. Tente novamente em instantes ou entre em contato por telefone.'
+        )
       );
     }
   };

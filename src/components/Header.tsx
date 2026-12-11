@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Menu, X, Phone, Mail } from 'lucide-react';
 import { LEGAL_CONFIG } from '../config/legal';
+import { WhatsAppIcon } from './SocialIcons';
 
 export const Header: React.FC = () => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -44,11 +45,11 @@ export const Header: React.FC = () => {
       <div className="top-bar">
         <div className="container top-bar-content">
           <div className="top-contacts">
-            <a href="mailto:contato@mascarellohaus.adv.br" className="top-link">
-              <Mail size={13} aria-hidden="true" /> contato@mascarellohaus.adv.br
+            <a href={`mailto:${LEGAL_CONFIG.contacts.generalEmail}`} className="top-link">
+              <Mail size={13} aria-hidden="true" /> {LEGAL_CONFIG.contacts.generalEmail}
             </a>
-            <a href="https://api.whatsapp.com/send?phone=554988220982" target="_blank" rel="noopener noreferrer" className="top-link">
-              <Phone size={13} aria-hidden="true" /> WhatsApp 49 98822-0982
+            <a href={LEGAL_CONFIG.contacts.whatsappUrl} target="_blank" rel="noopener noreferrer" className="top-link">
+              <Phone size={13} aria-hidden="true" /> WhatsApp {LEGAL_CONFIG.contacts.whatsappShortDisplay}
             </a>
           </div>
         </div>
@@ -89,7 +90,7 @@ export const Header: React.FC = () => {
               rel="noopener noreferrer"
               className="nav-btn-wpp"
             >
-              <i className="fa-brands fa-whatsapp" aria-hidden="true"></i> WhatsApp {LEGAL_CONFIG.contacts.whatsappShortDisplay}
+              <WhatsAppIcon size={16} /> WhatsApp {LEGAL_CONFIG.contacts.whatsappShortDisplay}
             </a>
           </nav>
 
@@ -132,7 +133,7 @@ export const Header: React.FC = () => {
               className="mobile-nav-link wpp"
               onClick={() => setIsMobileMenuOpen(false)}
             >
-              <i className="fa-brands fa-whatsapp" aria-hidden="true"></i> WhatsApp {LEGAL_CONFIG.contacts.whatsappShortDisplay}
+              <WhatsAppIcon size={16} /> WhatsApp {LEGAL_CONFIG.contacts.whatsappShortDisplay}
             </a>
           </nav>
         </div>

@@ -257,6 +257,103 @@ export function recordClientSubmission(formId: string, windowMs = 10 * 60 * 1000
 }
 
 /**
+ * Deduplication guard: prevents accidental or scripted duplicate submissions
+ * with identical content within a sliding window.
+ */
+function simpleHash(text: string): string {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(16);
+}
+
+export function checkFormDeduplication(
+  formId: string,
+  fingerprintSource: string,
+  windowMs = 5 * 60 * 1000
+): { duplicate: boolean } {
+  try {
+    const key = `mh_dedup_${formId}`;
+    const raw = localStorage.getItem(key);
+    if (!raw) return { duplicate: false };
+    const parsed = JSON.parse(raw) as { hash?: string; at?: number };
+    const incomingHash = simpleHash(fingerprintSource.trim().toLowerCase());
+    if (parsed?.hash === incomingHash && typeof parsed?.at === 'number' && Date.now() - parsed.at < windowMs) {
+      return { duplicate: true };
+    }
+    return { duplicate: false };
+  } catch {
+    return { duplicate: false };
+  }
+}
+
+export function recordFormDeduplication(formId: string, fingerprintSource: string): void {
+  try {
+    const key = `mh_dedup_${formId}`;
+    const hash = simpleHash(fingerprintSource.trim().toLowerCase());
+    localStorage.setItem(key, JSON.stringify({ hash, at: Date.now() }));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+/**
+ * Translates any internal/database/network error into a safe, human-readable Portuguese message
+ * without leaking infrastructure names, table names, SQL details, or stack traces.
+ */
+export function translateUserFriendlyError(
+  err: unknown,
+  fallback = 'Não foi possível concluir o envio no momento. Tente novamente em instantes.'
+): string {
+  const raw =
+    typeof err === 'string'
+      ? err
+      : err && typeof err === 'object' && 'message' in err && typeof (err as any).message === 'string'
+      ? (err as any).message
+      : '';
+  const lower = raw.toLowerCase();
+
+  if (!raw) return fallback;
+
+  if (lower.includes('limite de envios') || lower.includes('too many') || lower.includes('rate limit') || lower.includes('429')) {
+    return 'Muitas tentativas em sequência. Aguarde alguns minutos antes de enviar novamente.';
+  }
+  if (lower.includes('honeypot') || lower.includes('anti-spam') || lower.includes('bot')) {
+    return 'Envio bloqueado pela verificação de segurança. Recarregue a página e tente novamente.';
+  }
+  if (lower.includes('injeção de código') || lower.includes('firewall')) {
+    return 'Foram identificados caracteres não permitidos no texto informado. Revise o conteúdo e tente novamente.';
+  }
+  if (lower.includes('failed to fetch') || lower.includes('network') || lower.includes('load failed') || lower.includes('timeout')) {
+    return 'Não foi possível conectar ao servidor. Verifique sua conexão com a internet e tente novamente.';
+  }
+  if (
+    lower.includes('row-level security') ||
+    lower.includes('postgres') ||
+    lower.includes('supabase') ||
+    lower.includes('pgrst') ||
+    lower.includes('jwt') ||
+    lower.includes('bucket') ||
+    lower.includes('relation ') ||
+    lower.includes('column ') ||
+    lower.includes('syntax error') ||
+    lower.includes('violates') ||
+    lower.includes('permission denied')
+  ) {
+    return fallback;
+  }
+
+  // Preserva mensagens de validação amigáveis já redigidas em português pela própria aplicação
+  if (raw.length <= 220 && !/[{}[\]<>]|Error:|TypeError:|ReferenceError:/i.test(raw)) {
+    return raw;
+  }
+
+  return fallback;
+}
+
+/**
  * Validates anti-spam security state (honeypots, time trap, bot environment, and interactive challenge).
  */
 export function validateSecurityState(security: SecurityState): { valid: boolean; error?: string } {
@@ -938,7 +1035,7 @@ export async function openSecureAttachment(att: { url?: string; path?: string; n
   }
 
   if (!storagePath || storagePath.includes('..') || storagePath.startsWith('/')) {
-    throw new Error('Caminho do anexo inválido ou não encontrado para geração de URL assinada.');
+    throw new Error('Arquivo anexo inválido ou indisponível para visualização.');
   }
 
   const { data, error } = await supabase.storage
@@ -946,7 +1043,7 @@ export async function openSecureAttachment(att: { url?: string; path?: string; n
     .createSignedUrl(storagePath, 300);
 
   if (error || !data?.signedUrl) {
-    throw new Error(error?.message || 'Não foi possível gerar a URL assinada do anexo.');
+    throw new Error('Não foi possível abrir o anexo no momento. Tente novamente em instantes.');
   }
 
   window.open(data.signedUrl, '_blank', 'noopener,noreferrer');

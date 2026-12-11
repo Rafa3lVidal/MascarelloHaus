@@ -106,7 +106,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
     { label: 'Operadores & Transf. Int. (Art. 33)', ok: processorsCount > 0, tab: 'governance' as DashboardTab },
     { label: 'Privacidade & Termos Versionados', ok: Boolean(legalDocsConfig.privacyPolicy.version && legalDocsConfig.termsOfUse.version), tab: 'legal_docs' as DashboardTab },
     { label: 'Incidentes Art. 48 (Res. 15/2024)', ok: openIncidents === 0, tab: 'governance' as DashboardTab },
-    { label: 'Trilha de Auditoria & RBAC (Art. 46)', ok: auditLogsCount > 0, tab: 'audit' as DashboardTab },
+    { label: 'Trilha de Auditoria e Controle de Acesso (Art. 46)', ok: auditLogsCount > 0, tab: 'audit' as DashboardTab },
   ];
   const maturityScore = Math.round((lgpdChecks.filter((c) => c.ok).length / lgpdChecks.length) * 100);
 
