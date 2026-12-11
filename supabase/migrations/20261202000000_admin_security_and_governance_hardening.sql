@@ -17,7 +17,7 @@
 -- ==============================================================================
 
 -- 1. Funções RBAC granulares e seguras (SECURITY DEFINER com search_path fixo)
-CREATE OR REPLACE FUNCTION public.is_admin()
+CREATE OR REPLACE FUNCTION public.is_admin_role()
 RETURNS BOOLEAN
 LANGUAGE sql
 SECURITY DEFINER
@@ -83,13 +83,13 @@ AS $$
   SELECT public.is_dpo_or_admin();
 $$;
 
-REVOKE ALL ON FUNCTION public.is_admin() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.is_admin_role() FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.is_dpo_or_admin() FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.is_editor_or_admin() FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.is_staff() FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.is_lgpd_staff() FROM PUBLIC;
 
-GRANT EXECUTE ON FUNCTION public.is_admin() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.is_admin_role() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.is_dpo_or_admin() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.is_editor_or_admin() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.is_staff() TO authenticated;
@@ -183,8 +183,8 @@ CREATE POLICY "Admins full profiles access"
   ON public.profiles
   FOR ALL
   TO authenticated
-  USING (public.is_admin())
-  WITH CHECK (public.is_admin());
+  USING (public.is_admin_role())
+  WITH CHECK (public.is_admin_role());
 
 -- 5. Restringir `public.site_settings` (whitelist estrita de chaves públicas + RBAC na escrita)
 --    Incidentes de segurança (`lgpd_incidents`) e quaisquer chaves internas NÃO ficam expostos a `anon`.
