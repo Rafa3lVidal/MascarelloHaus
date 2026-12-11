@@ -31,7 +31,7 @@ AS $$
   );
 $$;
 
-CREATE OR REPLACE FUNCTION public.is_dpo_or_admin()
+CREATE OR REPLACE FUNCTION public.is_dpo_or_admin_role()
 RETURNS BOOLEAN
 LANGUAGE sql
 SECURITY DEFINER
@@ -45,7 +45,7 @@ AS $$
   );
 $$;
 
-CREATE OR REPLACE FUNCTION public.is_editor_or_admin()
+CREATE OR REPLACE FUNCTION public.is_editor_or_admin_role()
 RETURNS BOOLEAN
 LANGUAGE sql
 SECURITY DEFINER
@@ -59,7 +59,7 @@ AS $$
   );
 $$;
 
-CREATE OR REPLACE FUNCTION public.is_staff()
+CREATE OR REPLACE FUNCTION public.is_staff_role()
 RETURNS BOOLEAN
 LANGUAGE sql
 SECURITY DEFINER
@@ -73,27 +73,15 @@ AS $$
   );
 $$;
 
-CREATE OR REPLACE FUNCTION public.is_lgpd_staff()
-RETURNS BOOLEAN
-LANGUAGE sql
-SECURITY DEFINER
-STABLE
-SET search_path = public
-AS $$
-  SELECT public.is_dpo_or_admin();
-$$;
-
 REVOKE ALL ON FUNCTION public.is_admin_role() FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.is_dpo_or_admin() FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.is_editor_or_admin() FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.is_staff() FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.is_lgpd_staff() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.is_dpo_or_admin_role() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.is_editor_or_admin_role() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.is_staff_role() FROM PUBLIC;
 
 GRANT EXECUTE ON FUNCTION public.is_admin_role() TO authenticated;
-GRANT EXECUTE ON FUNCTION public.is_dpo_or_admin() TO authenticated;
-GRANT EXECUTE ON FUNCTION public.is_editor_or_admin() TO authenticated;
-GRANT EXECUTE ON FUNCTION public.is_staff() TO authenticated;
-GRANT EXECUTE ON FUNCTION public.is_lgpd_staff() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.is_dpo_or_admin_role() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.is_editor_or_admin_role() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.is_staff_role() TO authenticated;
 
 -- 2. Corrigir `handle_new_user()` (fixar search_path + bloquear escalonamento via metadata)
 CREATE OR REPLACE FUNCTION public.handle_new_user()
@@ -131,7 +119,7 @@ AS $$
 DECLARE
   v_deleted INTEGER := 0;
 BEGIN
-  IF auth.role() <> 'service_role' AND NOT public.is_dpo_or_admin() THEN
+  IF auth.role() <> 'service_role' AND NOT public.is_dpo_or_admin_role() THEN
     RAISE EXCEPTION 'Acesso negado: apenas Administrador ou Encarregado (DPO) pode executar expurgo de anexos.';
   END IF;
 
@@ -167,7 +155,7 @@ CREATE POLICY "DPO and Admin can read staff profiles"
   ON public.profiles
   FOR SELECT
   TO authenticated
-  USING (public.is_dpo_or_admin());
+  USING (public.is_dpo_or_admin_role());
 
 CREATE POLICY "Users can update own full_name"
   ON public.profiles
@@ -211,18 +199,18 @@ CREATE POLICY "DPO and Admin Read All Settings"
   ON public.site_settings
   FOR SELECT
   TO authenticated
-  USING (public.is_dpo_or_admin());
+  USING (public.is_dpo_or_admin_role());
 
 CREATE POLICY "Editor and Admin Manage Site Content Settings"
   ON public.site_settings
   FOR ALL
   TO authenticated
   USING (
-    public.is_editor_or_admin()
+    public.is_editor_or_admin_role()
     AND key IN ('general', 'home_content')
   )
   WITH CHECK (
-    public.is_editor_or_admin()
+    public.is_editor_or_admin_role()
     AND key IN ('general', 'home_content')
   );
 
@@ -230,8 +218,8 @@ CREATE POLICY "DPO and Admin Manage LGPD Settings"
   ON public.site_settings
   FOR ALL
   TO authenticated
-  USING (public.is_dpo_or_admin())
-  WITH CHECK (public.is_dpo_or_admin());
+  USING (public.is_dpo_or_admin_role())
+  WITH CHECK (public.is_dpo_or_admin_role());
 
 -- Migrar eventuais incidentes existentes dentro de `lgpd_governance` para a chave privada `lgpd_incidents`
 -- e remover a exposição do índice antigo `lgpd_public_protocols` (substituído pelo RPC seguro).
@@ -265,8 +253,8 @@ CREATE POLICY "DPO and Admin Access LGPD Requests"
   ON public.data_subject_requests
   FOR ALL
   TO authenticated
-  USING (public.is_dpo_or_admin())
-  WITH CHECK (public.is_dpo_or_admin());
+  USING (public.is_dpo_or_admin_role())
+  WITH CHECK (public.is_dpo_or_admin_role());
 
 -- 6.2 `whistleblower_reports`: exclusivo DPO/Admin (além do INSERT público)
 DROP POLICY IF EXISTS "DPO and Admin can read whistleblower_reports" ON public.whistleblower_reports;
@@ -277,8 +265,8 @@ CREATE POLICY "DPO and Admin Manage Whistleblower Reports"
   ON public.whistleblower_reports
   FOR ALL
   TO authenticated
-  USING (public.is_dpo_or_admin())
-  WITH CHECK (public.is_dpo_or_admin());
+  USING (public.is_dpo_or_admin_role())
+  WITH CHECK (public.is_dpo_or_admin_role());
 
 -- 6.3 `quiz_submissions`: exclusivo DPO/Admin (além do INSERT público)
 DROP POLICY IF EXISTS "Staff Access Quiz Submissions" ON public.quiz_submissions;
@@ -289,8 +277,8 @@ CREATE POLICY "DPO and Admin Manage Quiz Submissions"
   ON public.quiz_submissions
   FOR ALL
   TO authenticated
-  USING (public.is_dpo_or_admin())
-  WITH CHECK (public.is_dpo_or_admin());
+  USING (public.is_dpo_or_admin_role())
+  WITH CHECK (public.is_dpo_or_admin_role());
 
 -- 6.4 `consent_records`: SELECT/UPDATE/DELETE exclusivo DPO/Admin (além do INSERT público)
 DROP POLICY IF EXISTS "Staff Read Consent Records" ON public.consent_records;
@@ -311,8 +299,8 @@ CREATE POLICY "DPO and Admin Manage Consent Records"
   ON public.consent_records
   FOR ALL
   TO authenticated
-  USING (public.is_dpo_or_admin())
-  WITH CHECK (public.is_dpo_or_admin());
+  USING (public.is_dpo_or_admin_role())
+  WITH CHECK (public.is_dpo_or_admin_role());
 
 -- 6.5 `contact_messages`: leitura/edição por Staff; exclusão/anonimização por DPO/Admin
 DROP POLICY IF EXISTS "Staff Full Access Contact Messages" ON public.contact_messages;
@@ -323,20 +311,20 @@ CREATE POLICY "Staff Read and Update Contact Messages"
   ON public.contact_messages
   FOR SELECT
   TO authenticated
-  USING (public.is_staff());
+  USING (public.is_staff_role());
 
 CREATE POLICY "Staff Update Contact Messages"
   ON public.contact_messages
   FOR UPDATE
   TO authenticated
-  USING (public.is_staff())
-  WITH CHECK (public.is_staff());
+  USING (public.is_staff_role())
+  WITH CHECK (public.is_staff_role());
 
 CREATE POLICY "DPO and Admin Delete Contact Messages"
   ON public.contact_messages
   FOR DELETE
   TO authenticated
-  USING (public.is_dpo_or_admin());
+  USING (public.is_dpo_or_admin_role());
 
 -- 6.6 `audit_log`: Trilha IMUTÁVEL — Staff pode inserir, DPO/Admin pode ler, NINGUÉM pode alterar/excluir
 DROP POLICY IF EXISTS "Admin Read Audit Log" ON public.audit_log;
@@ -347,14 +335,14 @@ CREATE POLICY "DPO and Admin Read Audit Log"
   ON public.audit_log
   FOR SELECT
   TO authenticated
-  USING (public.is_dpo_or_admin());
+  USING (public.is_dpo_or_admin_role());
 
 CREATE POLICY "Staff Insert Audit Log"
   ON public.audit_log
   FOR INSERT
   TO authenticated
   WITH CHECK (
-    public.is_staff()
+    public.is_staff_role()
     AND (user_id IS NULL OR user_id = auth.uid())
   );
 
@@ -364,16 +352,16 @@ CREATE POLICY "DPO and Admin Manage Legal Documents"
   ON public.legal_documents
   FOR ALL
   TO authenticated
-  USING (public.is_dpo_or_admin())
-  WITH CHECK (public.is_dpo_or_admin());
+  USING (public.is_dpo_or_admin_role())
+  WITH CHECK (public.is_dpo_or_admin_role());
 
 DROP POLICY IF EXISTS "Staff Full Access Legal Versions" ON public.legal_document_versions;
 CREATE POLICY "DPO and Admin Manage Legal Versions"
   ON public.legal_document_versions
   FOR ALL
   TO authenticated
-  USING (public.is_dpo_or_admin())
-  WITH CHECK (public.is_dpo_or_admin());
+  USING (public.is_dpo_or_admin_role())
+  WITH CHECK (public.is_dpo_or_admin_role());
 
 -- 7. Corrigir bypass de verificação por substring em `consult_protocol_status()` (IDOR fix)
 CREATE OR REPLACE FUNCTION public.consult_protocol_status(
@@ -527,8 +515,8 @@ CREATE POLICY "Staff can view form attachments"
   USING (
     bucket_id = 'form-attachments'
     AND (
-      public.is_dpo_or_admin()
-      OR (public.is_staff() AND (storage.foldername(name))[1] = 'contato')
+      public.is_dpo_or_admin_role()
+      OR (public.is_staff_role() AND (storage.foldername(name))[1] = 'contato')
     )
   );
 
@@ -536,6 +524,6 @@ CREATE POLICY "DPO and Admin can delete form attachments"
   ON storage.objects
   FOR DELETE
   TO authenticated
-  USING (bucket_id = 'form-attachments' AND public.is_dpo_or_admin());
+  USING (bucket_id = 'form-attachments' AND public.is_dpo_or_admin_role());
 
 NOTIFY pgrst, 'reload schema';
