@@ -47,6 +47,7 @@ html {
 html, body {
   width: 100%;
   min-height: 100%;
+  overflow-x: clip;
   font-family: var(--font-body);
   font-size: 0.9375rem;
   line-height: 1.6;
@@ -156,6 +157,7 @@ button, input, textarea, select {
   align-items: center;
   justify-content: center;
   gap: 8px;
+  min-height: 44px;
   padding: 12px 32px;
   border-radius: 50px;
   font-family: var(--font-sans);
@@ -262,6 +264,9 @@ button, input, textarea, select {
   .btn {
     padding: 10px 24px;
     font-size: 0.82rem;
+  }
+  input, select, textarea {
+    font-size: 16px !important;
   }
   .banner-title {
     font-size: 2rem;
