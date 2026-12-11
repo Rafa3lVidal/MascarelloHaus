@@ -61,6 +61,37 @@ export const PostIndividual: React.FC = () => {
           { name: 'Artigos e Publicações', url: '/artigos-e-publicacoes/' },
           { name: post.title, url: `/${post.slug}/` },
         ]}
+        jsonLd={{
+          '@context': 'https://schema.org',
+          '@type': 'BlogPosting',
+          headline: post.title,
+          description: post.excerpt,
+          datePublished: post.published_at,
+          dateModified: post.published_at,
+          inLanguage: 'pt-BR',
+          mainEntityOfPage: {
+            '@type': 'WebPage',
+            '@id': `https://mascarellohaus.adv.br/${post.slug}/`,
+          },
+          author: {
+            '@type': 'Organization',
+            name: 'Mascârello Haus Advocacia',
+            url: 'https://mascarellohaus.adv.br/',
+          },
+          publisher: {
+            '@type': 'Organization',
+            name: 'Mascârello Haus Advocacia',
+            logo: {
+              '@type': 'ImageObject',
+              url: 'https://mascarellohaus.adv.br/assets/logo2025.png',
+            },
+          },
+          image: post.featured_image_url
+            ? post.featured_image_url.startsWith('http')
+              ? post.featured_image_url
+              : `https://mascarellohaus.adv.br${post.featured_image_url}`
+            : 'https://mascarellohaus.adv.br/assets/hero-slide-1.png',
+        }}
       />
 
       {/* Header do Post */}
