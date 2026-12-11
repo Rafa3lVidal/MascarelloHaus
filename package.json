@@ -9,7 +9,7 @@
   "scripts": {
     "test": "vitest run",
     "test:e2e": "node tests/e2e-audit.mjs",
-    "typecheck": "tsc -b --noEmit",
+    "typecheck": "tsc --noEmit",
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview"
